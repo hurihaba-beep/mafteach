@@ -360,6 +360,7 @@ const BIN={
 
 /* ---------- state + entry point ---------- */
 const SECRET=new WeakMap();
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
 const state={pw:null,file:null,d:null,text:'',img:null,conv:[],stack:[]};
 async function open(file,parentStack=[]){
  {const par=parentStack[parentStack.length-1];const s=SECRET.get(file)??(par?SECRET.get(par):undefined);if(s)SECRET.set(file,s);state.pw=s||null}
@@ -367,7 +368,7 @@ async function open(file,parentStack=[]){
  const slot=$('#slot');slot.classList.remove('turn');void slot.offsetWidth;slot.classList.add('turn');
  $('#out').classList.remove('hide');$('#techSec').classList.remove('hide');if(AI)$('#aiSec').classList.remove('hide');
  $('#ans').textContent='';view.innerHTML='<div class="loading">מזהה את הקובץ…</div>';$('#warns').innerHTML='';$('#acts').innerHTML='';
- const head=new Uint8Array(await file.slice(0,4096).arrayBuffer());
+ let head;try{head=new Uint8Array(await withTimeout(file.slice(0,4096).arrayBuffer(),10000))}catch(e){view.innerHTML='<p class="warn"><strong>לא הצלחתי לקרוא את הקובץ.</strong> ייתכן שהוא כבר לא זמין במכשיר. נסה לבחור אותו שוב מהקבצים.</p>';$('#fname').textContent=file.name||'';$('#fsub').textContent='';$('#bd').textContent='?';return}
  let d=sniff(head,file.name);
  if(d.kind==='zip'&&head[0]===0x50&&head[2]===3&&(head[6]&1)){d=K('zip','ZIP','ארכיון ZIP מוגן בסיסמה');d.locked=true}
  if(d.kind==='zip'&&!d.locked)d=await refineZip(file,d).catch(e=>{if(/encrypt/i.test(e?.message||'')){const x=K('zip','ZIP','ארכיון ZIP מוגן בסיסמה');x.locked=true;return x}return d});
@@ -672,8 +673,11 @@ async function ask(q){
 /* ---------- recent files (on this device only) ---------- */
 let dbp;const db=()=>dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('mafteach',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
 const tx=async(m,fn)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('f',m),s=t.objectStore('f'),r=fn(s);t.oncomplete=()=>ok(r?.result);t.onerror=()=>no(t.error)})};
-async function remember(f,d){if(state.stack.length>1||state.pw||SECRET.get(f))return;try{const id=f.name+'|'+f.size;await tx('readwrite',s=>s.put({id,name:f.name,label:d.label,kind:d.kind,t:Date.now(),blob:f.size<25e6?new Blob([f]):null}));const all=(await tx('readonly',s=>s.getAll())).sort((a,b)=>b.t-a.t);for(const x of all.slice(10))await tx('readwrite',s=>s.delete(x.id));showRecent(all.slice(0,10))}catch(e){}}
-function showRecent(list){const box=$('#recent');box.innerHTML='';$('#recentBox').classList.toggle('hide',!list.length);list.forEach(x=>{const b=document.createElement('button');b.className='chip';const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',COL[x.kind]||'#444');bd.textContent=x.label.slice(0,4);const n=document.createElement('bdi');n.textContent=x.name;b.append(bd,n);b.onclick=()=>x.blob?open(new File([x.blob],x.name)):toast('הקובץ גדול מדי לשמירה – בחר אותו שוב');box.append(b)})}
+async function remember(f,d){if(state.stack.length>1||state.pw||SECRET.get(f))return;try{const id=f.name+'|'+f.size,buf=f.size<25e6?await withTimeout(f.arrayBuffer(),15000):null;await tx('readwrite',s=>s.put({id,name:f.name,label:d.label,kind:d.kind,t:Date.now(),buf}));const all=(await tx('readonly',s=>s.getAll())).sort((a,b)=>b.t-a.t);for(const x of all.slice(10))await tx('readwrite',s=>s.delete(x.id));showRecent(all.slice(0,10))}catch(e){}}
+function showRecent(list){const box=$('#recent');box.innerHTML='';$('#recentBox').classList.toggle('hide',!list.length);list.forEach(x=>{const b=document.createElement('button');b.className='chip';const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',COL[x.kind]||'#444');bd.textContent=x.label.slice(0,4);const n=document.createElement('bdi');n.textContent=x.name;b.append(bd,n);b.onclick=async()=>{if(!x.buf&&!x.blob){toast('הקובץ גדול מדי לשמירה ברשימה – בחר אותו שוב');return}
+  b.disabled=true;try{const buf=x.buf||await withTimeout(x.blob.arrayBuffer(),5000);$('#sorter').classList.add('hide');await open(new File([buf],x.name))}
+  catch(e){toast('העותק השמור של הקובץ כבר לא זמין – בחר אותו שוב מהקבצים');try{await tx('readwrite',s=>s.delete(x.id));showRecent((await tx('readonly',s=>s.getAll())).sort((a,c)=>c.t-a.t).slice(0,10))}catch(_){}}
+  b.disabled=false};box.append(b)})}
 tx('readonly',s=>s.getAll()).then(a=>showRecent((a||[]).sort((x,y)=>y.t-x.t).slice(0,10))).catch(()=>{});
 $('#clr').onclick=async()=>{try{await tx('readwrite',s=>s.clear())}catch(e){}showRecent([])};
 
@@ -736,7 +740,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-07.7';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-07.8';$('#ghv').textContent='גרסה '+APPV;
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='computer';
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
