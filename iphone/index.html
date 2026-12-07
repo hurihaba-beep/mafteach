@@ -194,7 +194,7 @@ let toastT;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('
 
 /* ---------- libraries, loaded only when needed ---------- */
 const CF='https://cdnjs.cloudflare.com/ajax/libs/',JD='https://cdn.jsdelivr.net/npm/';
-const LIBS={pdf:[CF+'pdf.js/3.11.174/pdf.worker.min.js',CF+'pdf.js/3.11.174/pdf.min.js'],mammoth:[CF+'mammoth/1.6.0/mammoth.browser.min.js'],xlsx:[CF+'xlsx/0.18.5/xlsx.full.min.js'],zip:[CF+'jszip/3.10.1/jszip.min.js'],md:[CF+'marked/9.1.6/marked.min.js'],pure:[CF+'dompurify/3.0.6/purify.min.js'],heic:[JD+'heic2any@0.0.4/dist/heic2any.min.js'],exif:[JD+'exifr@7.1.3/dist/full.umd.js']};
+const LIBS={pdf:[CF+'pdf.js/3.11.174/pdf.worker.min.js',CF+'pdf.js/3.11.174/pdf.min.js'],mammoth:[CF+'mammoth/1.6.0/mammoth.browser.min.js'],xlsx:[CF+'xlsx/0.18.5/xlsx.full.min.js'],zip:[CF+'jszip/3.10.1/jszip.min.js'],md:[CF+'marked/9.1.6/marked.min.js'],pure:[CF+'dompurify/3.0.6/purify.min.js'],heic:[JD+'heic2any@0.0.4/dist/heic2any.min.js'],exif:[JD+'exifr@7.1.3/dist/full.umd.js'],zipjs:[JD+'@zip.js/zip.js@2.7.52/dist/zip-full.min.js']};
 const got={};
 const script=u=>got[u]||(got[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete got[u];no(new Error('לא הצלחתי לטעון רכיב – בדוק חיבור לאינטרנט'))};document.head.appendChild(s)}));
 const need=async(...ks)=>{for(const k of ks)for(const u of LIBS[k])await script(u)};
@@ -277,7 +277,8 @@ async function open(file,parentStack=[]){
  $('#ans').textContent='';view.innerHTML='<div class="loading">מזהה את הקובץ…</div>';$('#warns').innerHTML='';$('#acts').innerHTML='';
  const head=new Uint8Array(await file.slice(0,4096).arrayBuffer());
  let d=sniff(head,file.name);
- if(d.kind==='zip')d=await refineZip(file,d).catch(()=>d);
+ if(d.kind==='zip'&&head[0]===0x50&&head[2]===3&&(head[6]&1)){d=K('zip','ZIP','ארכיון ZIP מוגן בסיסמה');d.locked=true}
+ if(d.kind==='zip'&&!d.locked)d=await refineZip(file,d).catch(e=>{if(/encrypt/i.test(e?.message||'')){const x=K('zip','ZIP','ארכיון ZIP מוגן בסיסמה');x.locked=true;return x}return d});
  state.d=d;
  if(d.kind==='text'){const t=await readText(file);state.text=t.t;state.enc=t.enc;d=textSub(t.t,extOf(file.name),d)}
  state.d=d;
@@ -413,8 +414,9 @@ V.epub=async f=>{
  for(const s of spine.slice(0,60)){const fz=z.file(s);if(!fz)continue;const h=new DOMParser().parseFromString(await fz.async('string'),'text/html');const sec=document.createElement('section');sec.innerHTML=await clean(h.body.innerHTML,{FORBID_TAGS:['img','svg','image','style','link','form','input','iframe','video','audio']});div.append(sec,document.createElement('hr'));txt+=h.body.textContent+'\n'}
  state.text=txt.slice(0,30000);
 };
-V.zip=async f=>{
- const z=state.zip||await (await need('zip'),JSZip.loadAsync(f));const items=Object.values(z.files).filter(x=>!x.dir&&!/(^|\/)(__MACOSX|\.DS_Store)/.test(x.name));
+V.zip=async(f,d)=>{
+ if(d?.locked)return lockedZip(f);
+ let z=state.zip;if(!z)try{await need('zip');z=await JSZip.loadAsync(f)}catch(e){if(/encrypt/i.test(e?.message||''))return lockedZip(f);throw e}const items=Object.values(z.files).filter(x=>!x.dir&&!/(^|\/)(__MACOSX|\.DS_Store)/.test(x.name));
  const ul=document.createElement('ul');ul.className='list';
  items.slice(0,500).forEach(it=>{const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('bdi'),s=document.createElement('small');n.textContent=it.name;s.textContent=size(it._data?.uncompressedSize||0);b.append(n,s);b.onclick=async()=>{const blob=await it.async('blob');open(new File([blob],it.name.split('/').pop()),state.stack)};li.append(b);ul.append(li)});
  view.replaceChildren(ul);view.insertAdjacentHTML('afterbegin',`<p class="note">${items.length} קבצים בפנים. הקש על קובץ כדי לפתוח אותו כאן.</p>`);
@@ -422,6 +424,24 @@ V.zip=async f=>{
   sb.onclick=async()=>{sb.disabled=true;sb.textContent='מחלץ…';const arr=[];for(const it of items)arr.push({f:new File([await it.async('blob')],it.name.split('/').pop()),path:it.name});sorter(arr,f.name)};view.prepend(sb)}
  state.text='רשימת הקבצים בארכיון:\n'+items.map(i=>i.name).join('\n');addTech([['קבצים בפנים',items.length]]);
 };
+async function lockedZip(f){
+ view.innerHTML=`<p style="margin-top:0"><strong>הארכיון הזה נעול בסיסמה.</strong> הקלד את הסיסמה כדי לראות מה בפנים. הסיסמה נבדקת רק אצלך במכשיר.</p>
+ <form class="qrow" id="pwf"><input id="pw" type="password" autocomplete="off" placeholder="סיסמה" dir="ltr"><button class="btn pri">פתח</button></form>
+ <p class="note">טיפ: במסמכים מבנקים, ממעסיקים (תלושי שכר) ומקופות חולים, הסיסמה היא לרוב מספר תעודת הזהות שלך, לפעמים בלי ספרת הביקורת.</p><div id="pwOut"></div>`;
+ addTech([['הגנה','מוצפן בסיסמה']]);state.text='ארכיון ZIP מוגן בסיסמה – התוכן לא נגיש בלי הסיסמה.';
+ $('#pwf').onsubmit=async e=>{e.preventDefault();const pw=$('#pw').value,out=$('#pwOut');if(!pw)return;out.innerHTML='<div class="loading">בודק סיסמה…</div>';
+  try{await need('zipjs');zip.configure({useWebWorkers:false});
+   const rd=new zip.ZipReader(new zip.BlobReader(f),{password:pw}),ents=(await rd.getEntries()).filter(x=>!x.directory&&!/(^|\/)(__MACOSX|\.DS_Store)/.test(x.filename));
+   const get=en=>en.getData(new zip.BlobWriter(),{password:pw});
+   if(ents.length)await get(ents.find(x=>x.uncompressedSize>0)||ents[0]);
+   const ul=document.createElement('ul');ul.className='list';
+   ents.slice(0,500).forEach(en=>{const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('bdi'),s=document.createElement('small');n.textContent=en.filename;s.textContent=size(en.uncompressedSize||0);b.append(n,s);b.onclick=async()=>{try{open(new File([await get(en)],en.filename.split('/').pop()),state.stack)}catch(x){toast('לא הצלחתי לפתוח את הקובץ הזה')}};li.append(b);ul.append(li)});
+   out.replaceChildren(ul);out.insertAdjacentHTML('afterbegin',`<p class="note">✓ הסיסמה נכונה · ${ents.length} קבצים. הקש על קובץ כדי לפתוח אותו.</p>`);
+   if(ents.length>1){const sb=document.createElement('button');sb.className='btn pri';sb.textContent='מיין את כל מה שבפנים לפי סוגים';sb.onclick=async()=>{sb.disabled=true;sb.textContent='מחלץ…';const arr=[];for(const en of ents)arr.push({f:new File([await get(en)],en.filename.split('/').pop()),path:en.filename});sorter(arr,f.name)};out.prepend(sb)}
+   if(ents.length===1)open(new File([await get(ents[0])],ents[0].filename.split('/').pop()),state.stack);
+   state.text='קבצים בארכיון:\n'+ents.map(x=>x.filename).join('\n');
+  }catch(err){const m=String(err?.message||err);out.innerHTML=`<p class="warn"><strong>${/password/i.test(m)?'הסיסמה שגויה.':'לא הצלחתי לפתוח את הארכיון.'}</strong> ${/password/i.test(m)?'נסה שוב.':esc(m)}</p>`}};
+}
 V.gzip=async f=>{
  if(!('DecompressionStream' in window))throw new Error('הדפדפן לא תומך בפתיחת GZIP');
  const out=await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).blob(),u=new Uint8Array(await out.slice(0,512).arrayBuffer()),inner=f.name.replace(/\.(gz|tgz)$/i,m=>m.toLowerCase()==='.tgz'?'.tar':'')||'file';
