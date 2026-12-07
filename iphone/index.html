@@ -215,6 +215,13 @@ footer ol{padding-inline-start:20px;margin:6px 0}
  <p class="svprev">הקובץ יישמר בשם: <b id="svp" dir="auto"></b></p>
  <div class="acts" style="margin:0"><button class="btn pri">שמור</button><button type="button" class="btn" id="svx">ביטול</button></div>
 </form></div>
+<div class="svbg hide" id="rdybg"><div class="sv" role="dialog" aria-labelledby="rdyh">
+ <h3 id="rdyh">הקובץ מוכן</h3>
+ <p style="margin:0;overflow-wrap:anywhere"><b id="rdyn" dir="auto"></b> <span id="rdys" style="color:var(--mut);font-size:14px;white-space:nowrap"></span></p>
+ <div class="acts" style="margin:0"><button class="btn pri" id="rdygo" style="font-size:17px;min-height:50px;padding:0 22px">שמור עכשיו</button><button class="btn" id="rdyx">סגור</button></div>
+ <p id="rdymsg" style="margin:0;font-size:15px" role="status"></p>
+ <p class="svprev">לא קרה כלום? <a id="rdylink" href="#">לחץ כאן להורדה ישירה</a></p>
+</div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -272,8 +279,27 @@ async function saveFile(name,data,secret){
  if(r.lock){try{toast('נועל את הקובץ…');await need('zipjs');zip.configure({useWebWorkers:false});
   const w=new zip.ZipWriter(new zip.BlobWriter('application/zip'),r.lock.aes?{password:r.lock.pw,encryptionStrength:3}:{password:r.lock.pw,zipCrypto:true});
   await w.add(name,new zip.BlobReader(data instanceof Blob?data:new Blob([data])));data=await w.close();name=name.replace(/\.[^.]+$/,'')+'.zip'}catch(e){toast('הנעילה לא הצליחה – הקובץ לא נשמר');return}}
- if(!DL){try{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('ההורדה התחילה')}catch(e){toast('שמירת קבצים לא זמינה כאן')}return}
- try{await DL.save({filename:name,data});toast('נשמר ✓')}catch(e){toast(e?.code==='declined'?'השמירה בוטלה':e?.code==='rejected_extension'?'אי אפשר לשמור סוג קובץ כזה':'השמירה לא הצליחה')}
+ deliver(name,data);
+}
+const MIME={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',zip:'application/zip',txt:'text/plain',csv:'text/csv',json:'application/json',html:'text/html',md:'text/markdown',svg:'image/svg+xml',mp4:'video/mp4',mov:'video/quicktime',mp3:'audio/mpeg',m4a:'audio/mp4',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',vcf:'text/vcard',ics:'text/calendar',epub:'application/epub+zip',ttf:'font/ttf',otf:'font/otf',woff2:'font/woff2'};
+const mobile=()=>/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+function deliver(name,data){
+ const blob=data instanceof Blob?data:new Blob([data]),file=new File([blob],name,{type:MIME[extOf(name)]||'application/octet-stream'});
+ const bg=$('#rdybg'),msg=$('#rdymsg'),go=$('#rdygo'),lnk=$('#rdylink');
+ $('#rdyn').textContent=name;$('#rdys').textContent=size(blob.size);msg.textContent='';go.disabled=false;
+ const share=!DL&&mobile()&&navigator.canShare?.({files:[file]});
+ go.textContent=DL?'שמור עכשיו':share?'שמור / שתף':'הורד עכשיו';
+ try{URL.revokeObjectURL(lnk.href)}catch(e){}lnk.href=URL.createObjectURL(file);lnk.download=name;lnk.parentElement.classList.toggle('hide',!!DL);
+ const close=()=>bg.classList.add('hide');
+ go.onclick=async()=>{msg.textContent='';
+  try{
+   if(DL){await DL.save({filename:name,data:blob});msg.textContent='✓ נשמר';setTimeout(close,1200)}
+   else if(share){await navigator.share({files:[file],title:name});msg.textContent='✓ בוצע';setTimeout(close,1200)}
+   else{lnk.click();msg.textContent='✓ ההורדה התחילה – הקובץ בתיקיית "הורדות".'}
+  }catch(e){const c=e?.code||e?.name||'';
+   msg.textContent=c==='declined'||c==='AbortError'?'השמירה בוטלה.':c==='rejected_extension'?'אי אפשר לשמור כאן קובץ מהסוג הזה. אפשר לסמן "לנעול בסיסמה" – הוא יישמר כ-ZIP.':c==='host_unavailable'?'האפליקציה הזו לא יכולה לשמור קבצים. פתח את "מפתח" בדפדפן דרך הקישור ונסה שוב.':'השמירה לא הצליחה ('+(c||'שגיאה')+'). נסה את הקישור למטה, או פתח את "מפתח" דרך הקישור בדפדפן.'}};
+ $('#rdyx').onclick=close;bg.onclick=e=>{if(e.target===bg)close()};
+ bg.classList.remove('hide');setTimeout(()=>go.focus(),50);
 }
 
 /* ---------- detection by content (magic bytes) ---------- */
@@ -710,7 +736,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-07.6';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-07.7';$('#ghv').textContent='גרסה '+APPV;
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='iphone';
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
