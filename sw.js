@@ -1,3 +1,4 @@
+// מפתח — © 2026 Guy Huri (גיא חורי). All rights reserved. Proprietary — see LICENSE.
 const C='mafteach-v1';
 self.addEventListener('install',e=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
