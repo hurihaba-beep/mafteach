@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>מפתח – פותח כל קובץ</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="../icon-192.png"><link rel="apple-touch-icon" href="../apple-touch-icon.png"><meta name="theme-color" content="#f2c230"><meta name="apple-mobile-web-app-title" content="מפתח"><meta name="description" content="פותח כל קובץ, מזהה מה הוא באמת וממיין תיקיות לפי סוגים.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a friendly locksmith's bench, quick and sure. IDEA: a brass keyhole – every file goes in, the right key turns.
+   PICTURE: a big brass lock plate that IS the drop slot; the key turns when a file is read.
+   COLOUR+TYPE: brass yellow field, near-black ink, one electric blue accent; Rubik (Hebrew-native) throughout.
+   LAYOUT: single calm column, slot first, then the opened file card, viewer, tools. */
+:root{color-scheme:light dark;--bg:light-dark(#fafaf7,#121210);--ink:light-dark(#161512,#f1efe8);--card:light-dark(#fff,#1d1c19);--line:light-dark(#e5e1d6,#302e29);--mut:light-dark(#6a665c,#a39e92);--acc:light-dark(#1f4fff,#86a0ff);--warn:light-dark(#c42d1e,#ff8070);--brass:#f2c230;--brass2:#c9980f;--dk:#161512}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,-apple-system,sans-serif;overflow-x:clip}
+.wrap{max-width:920px;margin:0 auto;padding:0 max(4vw,16px)}
+button,input,select{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.btn:focus-visible,.slot:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.btn.pri{background:var(--dk);color:#fff;border-color:var(--dk)}
+pre,.scroll{overflow-x:auto}code,pre{font:13.5px/1.5 ui-monospace,Menlo,monospace}
+.note{color:var(--mut);font-size:14px;margin:8px 0}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.band{background:var(--brass);color:var(--dk);padding:clamp(22px,4vw,48px) 0 clamp(26px,4vw,52px)}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
+.tag{margin:6px 0 0;font-size:17px;max-width:46ch}
+.slot{position:relative;margin-top:22px;border-radius:26px;background:var(--dk);color:#f6efd9;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;text-align:center;padding:26px 18px 24px;min-height:300px;cursor:pointer;transition:transform .2s}
+.slot.over{transform:scale(1.015)}
+.slot input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.slot svg{width:min(190px,52vw);height:auto;display:block}
+#key{transform-origin:100px 96px;transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
+.slot.turn #key{transform:rotate(-90deg)}
+.slot b{display:block;font-size:21px;margin-top:10px}
+.slot span{display:block;color:#c9c0a4;font-size:15px;margin-top:4px}
+.sortbtn{position:relative;margin:14px 0 0 8px;background:rgba(255,255,255,.55);border-color:rgba(22,21,18,.25);color:var(--dk);font-weight:500}
+.vh{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.tip{font-size:14px;margin:8px 0 0;max-width:62ch}
+.hint{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;font-size:14px}
+.hint i{font-style:normal;background:rgba(22,21,18,.09);padding:4px 10px;border-radius:99px}
+</style>
+<header class="band">
+ <div class="wrap">
+  <div class="top"><h1>מפתח</h1><button class="btn hide" id="inst" style="background:var(--dk);color:#fff;border-color:var(--dk)">התקן כאפליקציה במחשב</button></div>
+  <p class="tag">שים כאן קובץ – כל קובץ. מפתח מזהה מה הוא באמת לפי התוכן שלו, ופותח אותו בדרך הנכונה.</p>
+  <label class="slot" id="slot">
+   <input type="file" id="pick" multiple aria-label="בחר קבצים">
+   <svg viewBox="0 0 200 200" aria-hidden="true">
+    <circle cx="100" cy="96" r="78" fill="#2a2823"/>
+    <circle cx="100" cy="96" r="70" fill="url(#g)"/>
+    <defs><radialGradient id="g" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffe089"/><stop offset=".55" stop-color="#f2c230"/><stop offset="1" stop-color="#b8860b"/></radialGradient></defs>
+    <circle cx="100" cy="96" r="70" fill="none" stroke="#fff3c4" stroke-opacity=".5" stroke-width="1.5"/>
+    <g fill="#8a6408"><circle cx="100" cy="36" r="4"/><circle cx="100" cy="156" r="4"/><circle cx="40" cy="96" r="4"/><circle cx="160" cy="96" r="4"/></g>
+    <path d="M100 70a16 16 0 0 0-8 29.8L86 128h28l-6-28.2A16 16 0 0 0 100 70z" fill="#161512"/>
+    <g id="key"><rect x="96" y="40" width="8" height="58" rx="3" fill="#e9e4d6"/><rect x="104" y="44" width="10" height="6" fill="#e9e4d6"/><rect x="104" y="56" width="7" height="6" fill="#e9e4d6"/><circle cx="100" cy="30" r="16" fill="none" stroke="#e9e4d6" stroke-width="7"/></g>
+   </svg>
+   <b>הקש כדי לבחור קובץ</b>
+   <span>מהקבצים, מהתמונות או מ-iCloud · אפשר גם לגרור או להדביק</span>
+  </label>
+  <label class="btn sortbtn"><input type="file" id="pickMany" multiple webkitdirectory class="vh">מיין תיקייה שלמה לפי סוגים</label>
+  <label class="btn sortbtn"><input type="file" id="pickMany2" multiple class="vh">מיין הרבה קבצים</label>
+  <p class="tip">באייפון: אפשר לבחור הרבה קבצים בבת אחת, או ללחוץ לחיצה ארוכה על תיקייה באפליקציית "קבצים", לבחור "דחוס" ולהכניס לכאן את קובץ ה-ZIP – מפתח ימיין את כל מה שבתוכו.</p>
+  <div class="hint"><i>PDF</i><i>Word</i><i>Excel</i><i>PowerPoint</i><i>HEIC</i><i>ZIP</i><i>וידאו ושמע</i><i>מיילים .eml</i><i>אנשי קשר</i><i>יומן</i><i>גופנים</i><i>Pages / Numbers / Keynote</i><i>ועוד הרבה</i></div>
+ </div>
+</header>
+
+<style>
+.recent{padding:18px 0 0}
+.recent h2,.sec h2{font-size:17px;margin:0 0 10px;font-weight:700}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.chip{flex:none;scroll-snap-align:start;display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px 6px 8px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;cursor:pointer;max-width:230px}
+.chip .bd{width:34px;height:34px;font-size:10px}
+.chip bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+</style>
+<section class="recent wrap hide" id="recentBox"><div class="top"><h2>נפתחו לאחרונה</h2><button class="btn" id="clr" style="min-height:36px;font-size:14px">נקה</button></div><div class="chips" id="recent"></div></section>
+
+<style>
+#out{padding:22px 0 10px}
+.crumbs{display:flex;flex-wrap:wrap;gap:6px;font-size:14px;margin-bottom:10px;color:var(--mut)}
+.crumbs button{background:none;border:0;color:var(--acc);padding:6px 0;cursor:pointer;text-decoration:underline}
+.head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:14px}
+.bd{width:58px;height:58px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;background:var(--c,#444);letter-spacing:.02em;direction:ltr}
+.head h2{margin:0;font-size:19px;line-height:1.25;overflow-wrap:anywhere}
+.head p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.warn{margin-top:10px;border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--warn) 12%,transparent);border:1.5px solid color-mix(in srgb,var(--warn) 45%,transparent);font-size:15px}
+.warn strong{color:var(--warn)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#view{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:14px;min-height:120px;overflow:hidden}
+#view .pic{display:block;max-width:100%;max-height:75vh;margin:0 auto;border-radius:10px;background:repeating-conic-gradient(#8881 0 25%,transparent 0 50%) 0 0/18px 18px}
+#view video{width:100%;max-height:75vh;border-radius:10px;background:#000}
+#view audio{width:100%}
+.wave{width:100%;height:110px;display:block;margin-bottom:10px}
+.pages canvas{display:block;width:100%;height:auto;margin:0 0 12px;border-radius:6px;box-shadow:0 1px 6px #0002;background:#fff}
+.doc{line-height:1.7;overflow-wrap:anywhere}.doc img{max-width:100%;height:auto}.doc table{border-collapse:collapse}.doc td,.doc th{border:1px solid var(--line);padding:4px 8px}
+.txt{white-space:pre;margin:0;max-height:70vh;overflow:auto;direction:ltr;text-align:left;unicode-bidi:plaintext}
+.txt.wrapon{white-space:pre-wrap;overflow-wrap:anywhere}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
+.tabs button{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:none;cursor:pointer;font-size:14px}
+.tabs button[aria-pressed=true]{background:var(--dk);color:#fff;border-color:var(--dk)}
+.sheet{max-height:70vh;overflow:auto}.sheet table{border-collapse:collapse;font-size:14px}.sheet td{border:1px solid var(--line);padding:4px 8px;white-space:nowrap}
+.list{list-style:none;margin:0;padding:0}.list li{border-bottom:1px solid var(--line)}
+.list button{width:100%;min-height:48px;display:flex;justify-content:space-between;gap:10px;align-items:center;background:none;border:0;text-align:start;cursor:pointer;padding:6px 2px}
+.list small{color:var(--mut);white-space:nowrap;direction:ltr}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px}
+.card{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px}
+.card h3{margin:0 0 6px;font-size:17px}.card p{margin:2px 0;font-size:15px;overflow-wrap:anywhere}
+.slide{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}.slide h3{margin:0 0 6px;font-size:13px;color:var(--mut)}
+.fontrow{border-bottom:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+.cue{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}.cue time{color:var(--mut);font-size:13px;direction:ltr;white-space:nowrap}
+.loading{display:flex;align-items:center;gap:10px;color:var(--mut)}
+.loading::before{content:"";width:18px;height:18px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--acc);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+<style>
+#sorter{padding:22px 0 0}
+#sorter h2{font-size:clamp(24px,4vw,32px);line-height:1.1;margin:0}
+.bars{margin:14px 0;display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.bar .tr{height:14px;border-radius:7px;background:var(--line);overflow:hidden}.bar .tr i{display:block;height:100%;border-radius:7px;background:var(--c)}
+.bar small{color:var(--mut);white-space:nowrap}
+.grp{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:4px 14px;margin-bottom:8px}
+.grp summary{gap:10px}.grp summary .bd{width:30px;height:30px;font-size:10px;border-radius:8px}
+.grp small.p{display:block;color:var(--mut);font-size:12px;text-align:start;direction:ltr}
+</style>
+<section class="wrap hide" id="sorter">
+ <h2 id="sTitle">ממיין…</h2><p class="note" id="sSub"></p>
+ <div id="sWarn"></div>
+ <div class="bars" id="bars"></div>
+ <div class="acts" id="sActs"></div>
+ <div id="groups"></div>
+</section>
+
+<main class="wrap hide" id="out">
+ <nav class="crumbs" id="crumbs"></nav>
+ <div class="head"><div class="bd" id="bd"></div><div><h2><bdi id="fname"></bdi></h2><p id="fsub"></p></div></div>
+ <div id="warns"></div>
+ <div class="acts" id="acts"></div>
+ <div id="view"></div>
+</main>
+
+<style>
+.sec{padding:22px 0 0}
+.panel{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:14px}
+.ask{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.qrow{display:flex;gap:8px}.qrow input{flex:1;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+#ans{white-space:pre-wrap;margin-top:12px;line-height:1.7;font-size:16px}
+dl.tech{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;font-size:15px}
+dl.tech dt{color:var(--mut)}dl.tech dd{margin:0;overflow-wrap:anywhere}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px;direction:ltr;text-align:left}
+details summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:500}
+</style>
+<section class="wrap sec hide" id="aiSec"><h2>שאל את Claude על הקובץ</h2><div class="panel">
+ <div class="ask" id="presets"></div>
+ <form class="qrow" id="qf"><input id="q" placeholder="שאלה משלך על הקובץ…" autocomplete="off"><button class="btn pri">שאל</button></form>
+ <div id="ans"></div>
+</div></section>
+<section class="wrap sec hide" id="techSec"><h2>פרטים טכניים</h2><div class="panel"><dl class="tech" id="tech"></dl>
+ <details id="hexBox"><summary>הצצה לבייטים (Hex)</summary><pre class="mono" id="hex" style="max-height:300px;overflow:auto"></pre></details></div></section>
+
+<style>
+footer{padding:30px 0 calc(40px + env(safe-area-inset-bottom));color:var(--mut);font-size:15px}
+footer ol{padding-inline-start:20px;margin:6px 0}
+.toast{position:fixed;inset-inline:16px;bottom:calc(16px + env(safe-area-inset-bottom));margin:auto;max-width:420px;background:var(--dk);color:#fff;padding:12px 16px;border-radius:14px;box-shadow:0 6px 24px #0004;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1;transform:none}
+</style>
+<footer class="wrap">
+ <h2 id="howto" style="font-size:17px;color:var(--ink);margin:0 0 4px">להתקין כאפליקציה באייפון</h2>
+ <ol><li>פתח את הקישור הזה ב-<b>Safari</b> (לא בתוך וואטסאפ – לחץ "פתח ב-Safari").</li><li>לחץ על כפתור השיתוף – ריבוע עם חץ למעלה.</li><li>גלול ובחר <b>"הוספה למסך הבית"</b> ← "הוסף".</li></ol>
+ <p>כל הקבצים נפתחים אצלך במכשיר ולא נשלחים לשום מקום.</p>
+ <p><a href="../">גרסאות למכשירים אחרים</a></p>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const size=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':b<1073741824?(b/1048576).toFixed(1)+' MB':(b/1073741824).toFixed(2)+' GB';
+const extOf=n=>(/\.([a-z0-9]{1,8})$/i.exec(n||'')||[])[1]?.toLowerCase()||'';
+const base=n=>(n||'file').replace(/\.[^.]+$/,'')||'file';
+const asc=(u,o,n)=>{let s='';for(let i=o;i<o+n&&i<u.length;i++)s+=String.fromCharCode(u[i]);return s};
+const view=$('#view');
+let toastT;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3200)};
+
+/* ---------- libraries, loaded only when needed ---------- */
+const CF='https://cdnjs.cloudflare.com/ajax/libs/',JD='https://cdn.jsdelivr.net/npm/';
+const LIBS={pdf:[CF+'pdf.js/3.11.174/pdf.worker.min.js',CF+'pdf.js/3.11.174/pdf.min.js'],mammoth:[CF+'mammoth/1.6.0/mammoth.browser.min.js'],xlsx:[CF+'xlsx/0.18.5/xlsx.full.min.js'],zip:[CF+'jszip/3.10.1/jszip.min.js'],md:[CF+'marked/9.1.6/marked.min.js'],pure:[CF+'dompurify/3.0.6/purify.min.js'],heic:[JD+'heic2any@0.0.4/dist/heic2any.min.js'],exif:[JD+'exifr@7.1.3/dist/full.umd.js']};
+const got={};
+const script=u=>got[u]||(got[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete got[u];no(new Error('לא הצלחתי לטעון רכיב – בדוק חיבור לאינטרנט'))};document.head.appendChild(s)}));
+const need=async(...ks)=>{for(const k of ks)for(const u of LIBS[k])await script(u)};
+const clean=async(h,opt)=>{await need('pure');return DOMPurify.sanitize(h,Object.assign({FORBID_TAGS:['style','form','input','button','iframe','object','embed','link','meta'],FORBID_ATTR:['style']},opt))};
+
+/* ---------- capabilities: downloads + ask Claude ---------- */
+let DL=null,AI=null;
+try{window.claude?.use?.('downloads').then(x=>DL=x).catch(()=>{});window.claude?.use?.('sample').then(x=>{AI=x;if(state.file)$('#aiSec').classList.remove('hide')}).catch(()=>{})}catch(e){}
+try{window.claude?.use?.('desktop').then(async dk=>{const ins=dk?.install;if(!ins)return;const b=$('#inst'),st=await ins.state();
+ if(st==='available'){b.classList.remove('hide');b.onclick=async()=>{try{await ins.request();b.textContent='הותקן ✓'}catch(e){toast('ההתקנה לא הושלמה')}}}
+ else if(st==='installed'&&ins.open){b.textContent='פתח את האפליקציה במחשב';b.classList.remove('hide');b.onclick=()=>ins.open()}}).catch(()=>{})}catch(e){}
+const OKEXT='gif png jpg jpeg webp mp4 webm mov txt json md docx pptx epub csv ttf html svg pdf xlsx zip ics mp3 m4a tif tiff otf woff2 psd'.split(' ');
+async function saveFile(name,data){
+ if(!DL){try{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('ההורדה התחילה')}catch(e){toast('שמירת קבצים לא זמינה כאן')}return}
+ try{await DL.save({filename:name,data});toast('נשמר ✓')}catch(e){toast(e?.code==='declined'?'השמירה בוטלה':e?.code==='rejected_extension'?'אי אפשר לשמור סוג קובץ כזה':'השמירה לא הצליחה')}
+}
+
+/* ---------- detection by content (magic bytes) ---------- */
+const COL={image:'#1f4fff',video:'#c0392b',audio:'#8e44ad',pdf:'#d3301f',docx:'#2b579a',xlsx:'#1d7245',pptx:'#c4441d',zip:'#6b5a2e',gzip:'#6b5a2e',epub:'#0f7c6b',odf:'#2a6f97',iwork:'#3a3a3c',font:'#111',text:'#555049',rtf:'#2b579a',ole:'#2b579a',eml:'#0a6fb8',bin:'#3b3b3b'};
+const K=(kind,label,he)=>({kind,label,he});
+function isText(u){
+ if((u[0]===0xff&&u[1]===0xfe)||(u[0]===0xfe&&u[1]===0xff))return true;
+ let bad=0;for(let i=0;i<u.length;i++){const b=u[i];if(b===0)return false;if(b<9||(b>13&&b<32&&b!==27))bad++}
+ return bad<=u.length*.02;
+}
+function sniff(u,name){
+ const e=extOf(name),A=(o,n)=>asc(u,o,n),H=(...b)=>b.every((x,i)=>u[i]===x);
+ if(H(0x89,0x50,0x4e,0x47))return K('image','PNG','תמונת PNG');
+ if(H(0xff,0xd8,0xff))return K('image','JPEG','תמונת JPEG');
+ if(A(0,4)==='GIF8')return K('image','GIF','תמונת GIF');
+ if(A(0,4)==='RIFF'){const t=A(8,4);if(t==='WEBP')return K('image','WebP','תמונת WebP');if(t==='WAVE')return K('audio','WAV','קובץ שמע WAV');if(t==='AVI ')return K('video','AVI','וידאו AVI')}
+ if(A(4,4)==='ftyp'){const b=A(8,4).toLowerCase(),all=A(8,40).toLowerCase();
+  if(all.includes('avif'))return K('image','AVIF','תמונת AVIF');
+  if(/^(heic|heix|hevc|heim|heis|mif1|msf1)/.test(b))return K('image','HEIC','תמונת אייפון (HEIC)');
+  if(b.startsWith('qt'))return K('video','MOV','וידאו QuickTime');
+  if(/^(m4a|m4b|m4p)/.test(b))return K('audio','M4A','שמע M4A');
+  if(b.startsWith('3g'))return K('video','3GP','וידאו 3GP');
+  return e==='m4a'?K('audio','M4A','שמע M4A'):K('video','MP4','וידאו MP4')}
+ if(A(0,4)==='%PDF')return K('pdf','PDF','מסמך PDF');
+ if(H(0x50,0x4b,3,4)||H(0x50,0x4b,5,6))return K('zip','ZIP','ארכיון ZIP');
+ if(H(0x1f,0x8b))return K('gzip','GZIP','ארכיון דחוס GZIP');
+ if(H(0x37,0x7a,0xbc,0xaf))return K('bin','7Z','ארכיון 7-Zip');
+ if(A(0,4)==='Rar!')return K('bin','RAR','ארכיון RAR');
+ if(A(0,3)==='ID3'||(u[0]===0xff&&(u[1]&0xe0)===0xe0))return K('audio','MP3','שמע MP3');
+ if(A(0,4)==='fLaC')return K('audio','FLAC','שמע FLAC');
+ if(A(0,4)==='OggS')return K('audio','OGG','שמע OGG');
+ if(A(0,6)==='#!AMR\n')return K('audio','AMR','הקלטה AMR');
+ if(H(0x1a,0x45,0xdf,0xa3))return K('video',e==='mkv'?'MKV':'WEBM',e==='mkv'?'וידאו MKV':'וידאו WebM');
+ if(A(0,2)==='BM'&&u.length>14)return K('image','BMP','תמונת BMP');
+ if(H(0x49,0x49,0x2a,0)||H(0x4d,0x4d,0,0x2a))return K('image','TIFF','תמונת TIFF');
+ if(H(0,0,1,0)&&e==='ico')return K('image','ICO','אייקון');
+ if(A(0,4)==='8BPS')return K('bin','PSD','קובץ פוטושופ');
+ if(['wOFF','wOF2','OTTO','true'].includes(A(0,4))||(H(0,1,0,0)&&/^(ttf|otf)$/.test(e)))return K('font',A(0,4)==='wOF2'?'WOFF2':A(0,4)==='wOFF'?'WOFF':A(0,4)==='OTTO'?'OTF':'TTF','גופן');
+ if(A(0,15)==='SQLite format 3')return K('bin','SQLITE','מסד נתונים SQLite');
+ if(H(0xd0,0xcf,0x11,0xe0))return K('ole',(e||'DOC').toUpperCase(),{xls:'גיליון Excel ישן',doc:'מסמך Word ישן',ppt:'מצגת PowerPoint ישנה',msg:'הודעת Outlook'}[e]||'קובץ Office ישן');
+ if(A(0,2)==='MZ')return K('bin','EXE','תוכנה לווינדוס');
+ if(H(0x7f,0x45,0x4c,0x46))return K('bin','ELF','תוכנה ללינוקס');
+ if(H(0xcf,0xfa,0xed,0xfe)||H(0xca,0xfe,0xba,0xbe))return K('bin','MACH-O','תוכנה למק');
+ if(A(0,5)==='{\\rtf')return K('rtf','RTF','מסמך RTF');
+ if(isText(u))return K('text','TXT','קובץ טקסט');
+ if(e==='dmg')return K('bin','DMG','תמונת דיסק של מק');
+ return K('bin',e?e.toUpperCase().slice(0,5):'?','קובץ בינארי לא מוכר');
+}
+const EXPECT={PNG:['png'],JPEG:['jpg','jpeg','jfif','jpe'],GIF:['gif'],WebP:['webp'],HEIC:['heic','heif','hif'],AVIF:['avif'],PDF:['pdf','ai'],MP4:['mp4','m4v'],MOV:['mov','qt','mp4'],MP3:['mp3'],EXE:['exe','dll','msi','scr','com'],DOCX:['docx','docm','dotx'],XLSX:['xlsx','xlsm','xltx'],PPTX:['pptx','ppsx','potx'],ZIP:['zip']};
+const BIN={
+ '7Z':'ארכיון דחוס בפורמט 7z. אייפון פותח ZIP באופן מובנה, אבל לא 7z – בשביל לחלץ אותו תצטרך אפליקציית חילוץ מה-App Store, או לבקש מהשולח ZIP.',
+ RAR:'ארכיון דחוס בפורמט RAR. אפליקציית "קבצים" לא פותחת אותו – נדרשת אפליקציית חילוץ מה-App Store, או לבקש מהשולח ZIP.',
+ EXE:'זו תוכנה למחשב ווינדוס. אי אפשר להריץ אותה באייפון. אם קיבלת אותה במייל או בוואטסאפ ממישהו לא מוכר – אל תפתח אותה במחשב.',
+ ELF:'תוכנה למחשבי לינוקס. לא רצה על אייפון.','MACH-O':'תוכנה למחשבי מק. לא רצה על אייפון.',DMG:'קובץ התקנה למק. נפתח רק במחשב מק.',
+ SQLITE:'מסד נתונים של אפליקציה. מוצגות כאן המילים הקריאות שנמצאו בו.',PSD:'קובץ עבודה של פוטושופ. לעריכה צריך פוטושופ או אפליקציה תואמת; מוצגים כאן נתונים טכניים.',
+ APK:'אפליקציה לאנדרואיד. לא ניתנת להתקנה באייפון.',IPA:'חבילת אפליקציה של iOS. לא ניתנת להתקנה ידנית בלי כלי מפתחים.'
+};
+
+/* ---------- state + entry point ---------- */
+const state={file:null,d:null,text:'',img:null,conv:[],stack:[]};
+async function open(file,parentStack=[]){
+ state.file=file;state.text='';state.img=null;state.conv=[];state.zip=null;state.enc='';state.stack=[...parentStack,file];
+ const slot=$('#slot');slot.classList.remove('turn');void slot.offsetWidth;slot.classList.add('turn');
+ $('#out').classList.remove('hide');$('#techSec').classList.remove('hide');if(AI)$('#aiSec').classList.remove('hide');
+ $('#ans').textContent='';view.innerHTML='<div class="loading">מזהה את הקובץ…</div>';$('#warns').innerHTML='';$('#acts').innerHTML='';
+ const head=new Uint8Array(await file.slice(0,4096).arrayBuffer());
+ let d=sniff(head,file.name);
+ if(d.kind==='zip')d=await refineZip(file,d).catch(()=>d);
+ state.d=d;
+ if(d.kind==='text'){const t=await readText(file);state.text=t.t;state.enc=t.enc;d=textSub(t.t,extOf(file.name),d)}
+ state.d=d;
+ header(file,d);tech(file,d,head);
+ $('#out').scrollIntoView({behavior:'smooth',block:'start'});
+ try{await (V[d.kind]||V.bin)(file,d)}catch(err){view.innerHTML=`<p class="warn"><strong>לא הצלחתי להציג את הקובץ.</strong> ${esc(err.message||err)}</p>`;await V.bin(file,d,true)}
+ actions();remember(file,d);
+}
+function header(f,d){
+ $('#bd').textContent=d.label.slice(0,6);$('#bd').style.setProperty('--c',COL[d.kind]||'#444');
+ $('#fname').textContent=f.name||'ללא שם';
+ $('#fsub').textContent=`${d.he} · ${size(f.size)}`;
+ const e=extOf(f.name),exp=EXPECT[d.label],w=[];
+ if(e&&exp&&!exp.includes(e))w.push(`<div class="warn"><strong>שים לב: הסיומת משקרת.</strong> השם אומר ‎.${esc(e)} אבל התוכן הוא בפועל ${esc(d.he)}. ${d.label==='EXE'?'זה סימן קלאסי לקובץ זדוני – אל תפתח אותו במחשב.':'מפתח פותח אותו לפי התוכן האמיתי.'}</div>`);
+ else if(d.label==='EXE')w.push(`<div class="warn"><strong>זו תוכנה, לא מסמך.</strong> אם לא ציפית לקבל תוכנה – מחק אותה.</div>`);
+ $('#warns').innerHTML=w.join('');
+ const cr=$('#crumbs');cr.innerHTML='';
+ if(state.stack.length>1)state.stack.forEach((s,i)=>{if(i<state.stack.length-1){const b=document.createElement('button');b.textContent=s.name;b.onclick=()=>open(s,state.stack.slice(0,i));cr.append(b,document.createTextNode(' ‹ '))}else{const x=document.createElement('bdi');x.textContent=s.name;cr.append(x)}});
+}
+async function readText(f){
+ const big=f.size>8e6,u=new Uint8Array(await (big?f.slice(0,8e6):f).arrayBuffer());
+ if(u[0]===0xff&&u[1]===0xfe)return{t:new TextDecoder('utf-16le').decode(u),enc:'UTF-16'};
+ if(u[0]===0xfe&&u[1]===0xff)return{t:new TextDecoder('utf-16be').decode(u),enc:'UTF-16'};
+ try{return{t:new TextDecoder('utf-8',{fatal:!big}).decode(u),enc:'UTF-8'}}catch(e){return{t:new TextDecoder('windows-1255').decode(u),enc:'Windows-1255 (עברית ישנה – תוקן אוטומטית)'}}
+}
+function textSub(t,e,d){
+ const s=t.slice(0,600).trimStart(),lo=s.toLowerCase();
+ if(lo.startsWith('begin:vcard')||e==='vcf')return K('text','VCF','כרטיס איש קשר');
+ if(lo.startsWith('begin:vcalendar')||e==='ics')return K('text','ICS','אירוע יומן');
+ if(lo.startsWith('<svg')||(lo.startsWith('<?xml')&&t.slice(0,3000).includes('<svg'))||e==='svg')return K('text','SVG','גרפיקה וקטורית SVG');
+ if(lo.startsWith('webvtt')||e==='vtt')return K('text','VTT','קובץ כתוביות');
+ if(e==='srt'||/^\d+\r?\n\d\d:\d\d:\d\d[,.]\d{3} --> /.test(s))return K('text','SRT','קובץ כתוביות');
+ if(e==='eml'||/^(received|return-path|from|delivered-to|mime-version|message-id):/im.test(s.slice(0,300))&&/\nsubject:/i.test(t.slice(0,8000)))return K('eml','EML','הודעת מייל');
+ if(/^(json|geojson|webmanifest)$/.test(e)||((s[0]==='{'||s[0]==='[')&&(()=>{try{JSON.parse(t);return true}catch(x){return false}})()))return K('text','JSON','נתוני JSON');
+ if(/^(csv|tsv)$/.test(e))return K('text',e.toUpperCase(),'טבלת '+e.toUpperCase());
+ if(/^(md|markdown)$/.test(e))return K('text','MD','מסמך Markdown');
+ if(/^html?$/.test(e)||lo.startsWith('<!doctype html')||lo.startsWith('<html'))return K('text','HTML','דף אינטרנט');
+ if(/^(js|ts|jsx|tsx|py|swift|java|kt|c|h|cpp|cs|go|rs|rb|php|sh|css|scss|sql|yaml|yml|toml|ini|xml|plist|gpx|kml|lua|r|m|dart)$/.test(e))return K('text',e.toUpperCase(),'קוד / נתונים ('+e+')');
+ return K('text',e&&e.length<5?e.toUpperCase():'TXT','קובץ טקסט');
+}
+async function refineZip(f,d){
+ await need('zip');const z=await JSZip.loadAsync(f);state.zip=z;const n=Object.keys(z.files),has=x=>!!z.files[x],e=extOf(f.name);
+ let mt='';if(has('mimetype'))mt=(await z.file('mimetype').async('string')).trim();
+ if(has('word/document.xml'))return K('docx','DOCX','מסמך Word');
+ if(has('xl/workbook.xml'))return K('xlsx','XLSX','גיליון Excel');
+ if(has('ppt/presentation.xml'))return K('pptx','PPTX','מצגת PowerPoint');
+ if(mt==='application/epub+zip')return K('epub','EPUB','ספר אלקטרוני');
+ if(mt.includes('opendocument.spreadsheet'))return K('xlsx','ODS','גיליון OpenDocument');
+ if(mt.includes('opendocument'))return K('odf',mt.includes('presentation')?'ODP':'ODT',mt.includes('presentation')?'מצגת OpenDocument':'מסמך OpenDocument');
+ if(/^(pages|numbers|key)$/.test(e)||has('Index/Document.iwa'))return K('iwork',(e||'IWORK').toUpperCase(),{pages:'מסמך Pages',numbers:'גיליון Numbers',key:'מצגת Keynote'}[e]||'קובץ iWork');
+ if(has('AndroidManifest.xml'))return K('bin','APK','אפליקציה לאנדרואיד');
+ if(n.some(x=>x.startsWith('Payload/')))return K('bin','IPA','אפליקציית iOS');
+ return d;
+}
+
+/* ---------- viewers ---------- */
+const V={};
+const conv=(l,f)=>state.conv.push({l,f});
+const imgBlob=(img,type,q)=>{const c=document.createElement('canvas');c.width=img.naturalWidth||1200;c.height=img.naturalHeight||1200;const x=c.getContext('2d');if(type==='image/jpeg'){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(img,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,type,q))};
+const showImg=async src=>{const img=new Image();img.className='pic';img.alt=state.file.name;const ok=await new Promise(r=>{img.onload=()=>r(true);img.onerror=()=>r(false);img.src=src});return ok?img:null};
+V.image=async(f,d)=>{
+ let img=await showImg(URL.createObjectURL(d.label==='SVG'?new Blob([f],{type:'image/svg+xml'}):f));
+ if(!img&&d.label==='HEIC'){view.innerHTML='<div class="loading">ממיר תמונת HEIC…</div>';await need('heic');let b=await heic2any({blob:f,toType:'image/jpeg',quality:.92});img=await showImg(URL.createObjectURL(Array.isArray(b)?b[0]:b))}
+ if(!img)throw new Error('הדפדפן לא יודע לצייר את סוג התמונה הזה.');
+ view.replaceChildren(img);state.img=img;const n=base(f.name);
+ conv('שמור כ-JPG',async()=>[n+'.jpg',await imgBlob(img,'image/jpeg',.92)]);
+ conv('שמור כ-PNG',async()=>[n+'.png',await imgBlob(img,'image/png')]);
+ conv('עותק נקי (בלי מיקום ומטא־דאטה)',async()=>[n+'-clean.jpg',await imgBlob(img,'image/jpeg',.92)]);
+};
+V.video=async f=>{
+ const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.src=URL.createObjectURL(f);
+ v.onerror=()=>view.insertAdjacentHTML('beforeend','<p class="warn"><strong>ספארי לא מנגן את הפורמט הזה.</strong> פורמטים כמו AVI, MKV ו-WebM דורשים נגן וידאו מה-App Store (למשל נגן שתומך ב"כל הפורמטים").</p>');
+ v.onloadedmetadata=()=>addTech([['רזולוציה',`${v.videoWidth}×${v.videoHeight}`],['אורך',dur(v.duration)]]);
+ view.replaceChildren(v);
+ conv('צלם את הפריים הנוכחי',async()=>{const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);return[base(f.name)+'-frame.png',await new Promise(r=>c.toBlob(r,'image/png'))]});
+};
+const dur=s=>isFinite(s)?`${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')}`:'—';
+V.audio=async f=>{
+ const cv=document.createElement('canvas');cv.className='wave';const a=document.createElement('audio');a.controls=true;a.src=URL.createObjectURL(f);
+ a.onloadedmetadata=()=>addTech([['אורך',dur(a.duration)]]);
+ view.replaceChildren(cv,a);
+ if(f.size<40e6)try{const ctx=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,44100);const buf=await ctx.decodeAudioData(await f.arrayBuffer());const ch=buf.getChannelData(0),W=cv.clientWidth,H=cv.clientHeight,r=devicePixelRatio||1;cv.width=W*r;cv.height=H*r;const x=cv.getContext('2d');x.scale(r,r);const n=Math.floor(W/4),step=Math.floor(ch.length/n);x.fillStyle=getComputedStyle(document.body).getPropertyValue('--acc')||'#1f4fff';for(let i=0;i<n;i++){let m=0;for(let j=0;j<step;j+=16)m=Math.max(m,Math.abs(ch[i*step+j]||0));const h=Math.max(2,m*H*.95);x.fillRect(W-(i*4+3),(H-h)/2,3,h)}}catch(e){cv.remove()}
+};
+V.pdf=async f=>{
+ view.innerHTML='<div class="loading">טוען PDF…</div>';await need('pdf');pdfjsLib.GlobalWorkerOptions.workerSrc=LIBS.pdf[0];
+ const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+ const box=document.createElement('div');box.className='pages';view.replaceChildren(box);addTech([['עמודים',doc.numPages]]);
+ let next=1;const more=document.createElement('button');more.className='btn';
+ const draw=async k=>{for(let i=0;i<k&&next<=doc.numPages;i++,next++){const p=await doc.getPage(next),w=box.clientWidth||600,vp0=p.getViewport({scale:1}),sc=Math.min(2.5,w/vp0.width*(devicePixelRatio||1)),vp=p.getViewport({scale:sc}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.append(c);await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}
+  more.textContent=`עוד עמודים (${doc.numPages-next+1} נותרו)`;if(next<=doc.numPages)view.append(more);else more.remove()};
+ more.onclick=()=>draw(6);await draw(4);
+ let t='';for(let i=1;i<=Math.min(doc.numPages,25)&&t.length<30000;i++){const c=await (await doc.getPage(i)).getTextContent();t+=c.items.map(x=>x.str).join(' ')+'\n\n'}
+ state.text=t;if(t.trim())conv('חלץ את הטקסט (TXT)',async()=>[base(f.name)+'.txt',t]);else addTech([['טקסט','PDF סרוק – אין שכבת טקסט']]);
+};
+V.docx=async f=>{
+ view.innerHTML='<div class="loading">פותח מסמך Word…</div>';await need('mammoth');const ab=await f.arrayBuffer();
+ const r=await mammoth.convertToHtml({arrayBuffer:ab});const div=document.createElement('div');div.className='doc';div.dir='auto';div.innerHTML=await clean(r.value);view.replaceChildren(div);
+ state.text=(await mammoth.extractRawText({arrayBuffer:ab})).value;
+ conv('שמור כטקסט (TXT)',async()=>[base(f.name)+'.txt',state.text]);conv('שמור כדף HTML',async()=>[base(f.name)+'.html','<!DOCTYPE html><meta charset="utf-8"><body dir="auto">'+div.innerHTML]);
+};
+V.xlsx=async(f,d,str)=>{
+ await need('xlsx');const wb=str!=null?XLSX.read(str,{type:'string',raw:true}):XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});
+ const tabs=document.createElement('div');tabs.className='tabs';const sh=document.createElement('div');sh.className='sheet';view.replaceChildren(tabs,sh);
+ const show=async i=>{[...tabs.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));const ws=wb.Sheets[wb.SheetNames[i]],ref=ws['!ref'];if(!ref){sh.innerHTML='<p class="note">גיליון ריק</p>';return}const r=XLSX.utils.decode_range(ref),cut=r.e.r>800;if(cut)r.e.r=800;
+  const w2=Object.assign({},ws,{'!ref':XLSX.utils.encode_range(r)});sh.innerHTML=await clean(XLSX.utils.sheet_to_html(w2,{header:'',footer:''}))+(cut?'<p class="note">מוצגות 800 השורות הראשונות.</p>':'')};
+ wb.SheetNames.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>show(i);tabs.append(b)});if(wb.SheetNames.length<2)tabs.classList.add('hide');
+ await show(0);state.text=XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]).slice(0,20000);
+ wb.SheetNames.forEach(n=>conv(`גיליון "${n}" כ-CSV`,async()=>[base(f.name)+'-'+n+'.csv','\ufeff'+XLSX.utils.sheet_to_csv(wb.Sheets[n])]));
+ if(str!=null)conv('המר ל-Excel (XLSX)',async()=>[base(f.name)+'.xlsx',new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'}))]);
+};
+const xmlDoc=s=>new DOMParser().parseFromString(s,'application/xml');
+const paras=(doc,p,t)=>[...doc.getElementsByTagName(p)].map(x=>[...x.getElementsByTagName(t)].map(y=>y.textContent).join('')).filter(Boolean);
+V.pptx=async f=>{
+ const z=state.zip,names=Object.keys(z.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a,b)=>+a.match(/\d+/)-+b.match(/\d+/));
+ const frag=document.createDocumentFragment();let all='';
+ const th=z.file('docProps/thumbnail.jpeg');if(th){const img=await showImg(URL.createObjectURL(await th.async('blob')));if(img){img.style.maxHeight='260px';img.style.marginBottom='12px';frag.append(img)}}
+ for(const [i,n] of names.entries()){const ps=paras(xmlDoc(await z.file(n).async('string')),'a:p','a:t');const s=document.createElement('div');s.className='slide';s.dir='auto';const h=document.createElement('h3');h.textContent='שקופית '+(i+1);s.append(h);ps.forEach(p=>{const e=document.createElement('p');e.style.margin='4px 0';e.textContent=p;s.append(e)});frag.append(s);all+=`--- שקופית ${i+1} ---\n${ps.join('\n')}\n`}
+ view.replaceChildren(frag);state.text=all;addTech([['שקופיות',names.length]]);conv('כל הטקסט מהמצגת (TXT)',async()=>[base(f.name)+'.txt',all]);
+ view.insertAdjacentHTML('afterbegin','<p class="note">תצוגת תוכן: הטקסט של כל שקופית. לעיצוב המלא – אפליקציית Keynote או PowerPoint.</p>');
+};
+V.odf=async f=>{const z=state.zip,ps=[...xmlDoc(await z.file('content.xml').async('string')).getElementsByTagName('text:p')].map(x=>x.textContent).filter(Boolean);const div=document.createElement('div');div.className='doc';div.dir='auto';ps.forEach(p=>{const e=document.createElement('p');e.textContent=p;div.append(e)});view.replaceChildren(div);state.text=ps.join('\n');conv('שמור כטקסט (TXT)',async()=>[base(f.name)+'.txt',state.text])};
+V.iwork=async f=>{
+ const z=state.zip,p=['preview.jpg','QuickLook/Preview.jpg','preview-web.jpg','QuickLook/Thumbnail.jpg','preview-micro.jpg'].find(x=>z.file(x));
+ view.innerHTML='<p class="note">קובצי Pages / Numbers / Keynote שמורים בפורמט סגור של אפל. מפתח מוציא מהם את תמונת התצוגה המקדימה שאפל שומרת בפנים. לעריכה מלאה – האפליקציה המקורית של אפל (חינם ב-App Store).</p>';
+ if(p){const b=await z.file(p).async('blob'),img=await showImg(URL.createObjectURL(b));if(img){view.append(img);state.img=img;conv('שמור את התצוגה כ-JPG',async()=>[base(f.name)+'.jpg',b])}}else view.insertAdjacentHTML('beforeend','<p class="warn">לא נמצאה תצוגה מקדימה בקובץ הזה.</p>');
+};
+V.epub=async f=>{
+ const z=state.zip,c=xmlDoc(await z.file('META-INF/container.xml').async('string')),opf=c.getElementsByTagName('rootfile')[0].getAttribute('full-path'),dir=opf.includes('/')?opf.replace(/[^/]+$/,''):'';
+ const o=xmlDoc(await z.file(opf).async('string')),man={};[...o.getElementsByTagName('item')].forEach(i=>man[i.getAttribute('id')]=i.getAttribute('href'));
+ const title=o.getElementsByTagName('dc:title')[0]?.textContent||'',auth=o.getElementsByTagName('dc:creator')[0]?.textContent||'';addTech([['כותר',title],['מחבר',auth]]);
+ const spine=[...o.getElementsByTagName('itemref')].map(i=>dir+decodeURIComponent(man[i.getAttribute('idref')]||''));
+ const div=document.createElement('div');div.className='doc';div.dir='auto';view.replaceChildren(div);let txt='';
+ for(const s of spine.slice(0,60)){const fz=z.file(s);if(!fz)continue;const h=new DOMParser().parseFromString(await fz.async('string'),'text/html');const sec=document.createElement('section');sec.innerHTML=await clean(h.body.innerHTML,{FORBID_TAGS:['img','svg','image','style','link','form','input','iframe','video','audio']});div.append(sec,document.createElement('hr'));txt+=h.body.textContent+'\n'}
+ state.text=txt.slice(0,30000);
+};
+V.zip=async f=>{
+ const z=state.zip||await (await need('zip'),JSZip.loadAsync(f));const items=Object.values(z.files).filter(x=>!x.dir&&!/(^|\/)(__MACOSX|\.DS_Store)/.test(x.name));
+ const ul=document.createElement('ul');ul.className='list';
+ items.slice(0,500).forEach(it=>{const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('bdi'),s=document.createElement('small');n.textContent=it.name;s.textContent=size(it._data?.uncompressedSize||0);b.append(n,s);b.onclick=async()=>{const blob=await it.async('blob');open(new File([blob],it.name.split('/').pop()),state.stack)};li.append(b);ul.append(li)});
+ view.replaceChildren(ul);view.insertAdjacentHTML('afterbegin',`<p class="note">${items.length} קבצים בפנים. הקש על קובץ כדי לפתוח אותו כאן.</p>`);
+ if(items.length>1){const sb=document.createElement('button');sb.className='btn pri';sb.textContent='מיין את כל מה שבפנים לפי סוגים';sb.style.marginBottom='8px';
+  sb.onclick=async()=>{sb.disabled=true;sb.textContent='מחלץ…';const arr=[];for(const it of items)arr.push({f:new File([await it.async('blob')],it.name.split('/').pop()),path:it.name});sorter(arr,f.name)};view.prepend(sb)}
+ state.text='רשימת הקבצים בארכיון:\n'+items.map(i=>i.name).join('\n');addTech([['קבצים בפנים',items.length]]);
+};
+V.gzip=async f=>{
+ if(!('DecompressionStream' in window))throw new Error('הדפדפן לא תומך בפתיחת GZIP');
+ const out=await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).blob(),u=new Uint8Array(await out.slice(0,512).arrayBuffer()),inner=f.name.replace(/\.(gz|tgz)$/i,m=>m.toLowerCase()==='.tgz'?'.tar':'')||'file';
+ if(asc(u,257,5)==='ustar'){const all=new Uint8Array(await out.arrayBuffer()),files=[];for(let o=0;o+512<=all.length;){const nm=asc(all,o,100).replace(/\0.*$/,'');if(!nm)break;const sz=parseInt(asc(all,o+124,12).replace(/\0.*$/,'').trim()||'0',8),ty=all[o+156];if(ty===48||ty===0)files.push({nm,data:all.slice(o+512,o+512+sz)});o+=512+Math.ceil(sz/512)*512}
+  const ul=document.createElement('ul');ul.className='list';files.forEach(x=>{const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('bdi'),s=document.createElement('small');n.textContent=x.nm;s.textContent=size(x.data.length);b.append(n,s);b.onclick=()=>open(new File([x.data],x.nm.split('/').pop()),state.stack);li.append(b);ul.append(li)});view.replaceChildren(ul);state.text=files.map(x=>x.nm).join('\n');return}
+ return open(new File([out],inner),state.stack);
+};
+V.font=async f=>{
+ const fam='pv'+Date.now(),ff=new FontFace(fam,await f.arrayBuffer());await ff.load();document.fonts.add(ff);
+ view.innerHTML=[[44,'אבגדהוזחטיכלמנסעפצקרשת'],[44,'Aa Bb Cc 0123'],[28,'שלום עולם – The quick brown fox'],[18,'אני רוצה לראות איך הגופן הזה נראה בטקסט רציף, עם פסקה שלמה ומספרים 1234567890.']].map(([s,t])=>`<div class="fontrow" dir="auto" style="font-family:'${fam}';font-size:${s}px">${esc(t)}</div>`).join('');
+ conv('שמור את הגופן',async()=>[f.name,f]);
+};
+V.rtf=async f=>{
+ const raw=asc(new Uint8Array(await f.arrayBuffer()),0,f.size),bytes=[];let out='';
+ const flush=()=>{if(bytes.length){out+=new TextDecoder('windows-1255').decode(new Uint8Array(bytes));bytes.length=0}};
+ const s=raw.replace(/\{\\\*[^{}]*\}/g,'').replace(/\{\\(fonttbl|colortbl|stylesheet|info)[^]*?\}\}/g,'');
+ for(let i=0;i<s.length;i++){const c=s[i];if(c==='\\'){const n=s[i+1];if(n==="'"){bytes.push(parseInt(s.substr(i+2,2),16));i+=3;continue}flush();if(n==='\\'||n==='{'||n==='}'){out+=n;i++;continue}const m=/^\\([a-z]+)(-?\d+)? ?/i.exec(s.slice(i,i+40));if(m){if(m[1]==='par'||m[1]==='line')out+='\n';else if(m[1]==='tab')out+='\t';else if(m[1]==='u'){out+=String.fromCharCode((+m[2]+65536)%65536);if(s[i+m[0].length]==='?')i++}i+=m[0].length-1}else i++}else if(c==='{'||c==='}'){flush()}else if(c!=='\r'&&c!=='\n'){flush();out+=c}}
+ flush();state.text=out.trim();V.plain(state.text);conv('שמור כטקסט (TXT)',async()=>[base(f.name)+'.txt',state.text]);
+};
+V.ole=async(f,d)=>{if(extOf(f.name)==='xls')return V.xlsx(f,d);view.innerHTML='<p class="note">פורמט Office ישן (לפני 2007). מוצג כאן הטקסט שחולץ מהקובץ; לעיצוב המלא – Word / PowerPoint, או אפליקציית Pages שמייבאת אותו.</p>';const u=new Uint8Array(await f.arrayBuffer());const t=extractOle(u);state.text=t;const p=document.createElement('pre');p.className='txt wrapon';p.dir='auto';p.style.textAlign='start';p.textContent=t||'לא נמצא טקסט.';view.append(p);conv('שמור כטקסט (TXT)',async()=>[base(f.name)+'.txt',t])};
+function extractOle(u){let out='',run='';for(let i=0;i+1<u.length;i+=2){const c=u[i]|(u[i+1]<<8);if((c>=32&&c<0x2000)||c===13||c===10){run+=c===13?'\n':String.fromCharCode(c)}else{if(run.length>4&&/[\u0590-\u05FFa-zA-Z]{3}/.test(run))out+=run+'\n';run=''}}return out.slice(0,200000)}
+V.bin=async(f,d,quiet)=>{
+ const u=new Uint8Array(await f.slice(0,2e6).arrayBuffer()),st=strings(u);
+ const p=document.createElement('div');if(!quiet)p.innerHTML=`<p style="margin-top:0">${esc(BIN[d.label]||'מפתח לא מכיר את סוג הקובץ הזה, ואייפון לא יכול לפתוח אותו ישירות. הנה מה שאפשר ללמוד ממנו:')}</p>`;
+ const h=document.createElement('h3');h.textContent='מילים קריאות שנמצאו בקובץ';h.style.fontSize='15px';const pre=document.createElement('pre');pre.className='txt';pre.style.maxHeight='320px';pre.textContent=st.slice(0,400).join('\n')||'—';
+ p.append(h,pre);if(quiet)view.append(p);else view.replaceChildren(p);$('#hexBox').open=true;
+ state.text=(BIN[d.label]||'')+'\nStrings found:\n'+st.slice(0,300).join('\n');
+};
+function strings(u){const r=[];let s='';for(const b of u){if(b>=32&&b<127)s+=String.fromCharCode(b);else{if(s.length>=5)r.push(s);s=''}if(r.length>2000)break}return r}
+
+/* text-like files */
+V.plain=(t,dirAuto)=>{
+ const bar=document.createElement('div');bar.className='acts';bar.style.marginTop='0';const pre=document.createElement('pre');pre.className='txt wrapon';if(/[\u0590-\u05FF]/.test(t.slice(0,2000))){pre.dir='auto';pre.style.textAlign='start'}
+ const cut=t.length>400000;pre.textContent=cut?t.slice(0,400000):t;
+ const w=document.createElement('button');w.className='btn';w.textContent='שבירת שורות';w.onclick=()=>pre.classList.toggle('wrapon');
+ const c=document.createElement('button');c.className='btn';c.textContent='העתק הכל';c.onclick=()=>navigator.clipboard.writeText(t).then(()=>toast('הועתק'),()=>toast('ההעתקה נחסמה'));
+ bar.append(w,c);view.replaceChildren(bar,pre);if(cut)view.insertAdjacentHTML('beforeend','<p class="note">הקובץ ארוך מאוד – מוצגת ההתחלה.</p>');
+ if(state.enc&&state.enc!=='UTF-8')addTech([['קידוד',state.enc]]);
+};
+function tabs(list){const t=document.createElement('div');t.className='tabs';const body=document.createElement('div');list.forEach((x,i)=>{const b=document.createElement('button');b.textContent=x.l;b.onclick=async()=>{[...t.children].forEach(y=>y.setAttribute('aria-pressed',y===b));body.replaceChildren();const keep=view;await x.r(body)};t.append(b)});return{t,body,go:()=>t.children[0].click()}}
+const into=(el,fn)=>{const old=[...view.childNodes];fn();const nodes=[...view.childNodes];el.replaceChildren(...nodes);view.replaceChildren(...old)};
+V.text=async(f,d)=>{
+ const t=state.text,L=d.label,n=base(f.name);
+ const withSource=async render=>{const T=tabs([{l:'תצוגה',r:render},{l:'קוד מקור',r:b=>into(b,()=>V.plain(t))}]);view.replaceChildren(T.t,T.body);T.go()};
+ if(L==='SVG')return V.image(f,d);
+ if(L==='JSON'){let j;try{j=JSON.parse(t)}catch(e){return V.plain(t)}const pretty=JSON.stringify(j,null,2);V.plain(pretty);addTech([['מבנה',Array.isArray(j)?`רשימה של ${j.length} פריטים`:typeof j==='object'&&j?`אובייקט עם ${Object.keys(j).length} שדות`:typeof j]]);
+  if(Array.isArray(j)&&j.length&&typeof j[0]==='object'){await need('xlsx');conv('המר לטבלת Excel',async()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(j),'data');return[n+'.xlsx',new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'}))]})}
+  conv('שמור מסודר (JSON)',async()=>[n+'.json',pretty]);return}
+ if(L==='CSV'||L==='TSV')return V.xlsx(f,d,t);
+ if(L==='MD'){await need('md');const html=await clean(marked.parse(t));conv('המר לדף HTML',async()=>[n+'.html','<!DOCTYPE html><meta charset="utf-8"><body dir="auto">'+html]);return withSource(async b=>{const div=document.createElement('div');div.className='doc';div.dir='auto';div.innerHTML=html;b.append(div)})}
+ if(L==='HTML')return withSource(async b=>{const div=document.createElement('div');div.className='doc';div.dir='auto';div.innerHTML=await clean(new DOMParser().parseFromString(t,'text/html').body.innerHTML);b.append(div);b.insertAdjacentHTML('afterbegin','<p class="note">תצוגה בטוחה – בלי סקריפטים ובלי עיצוב חיצוני.</p>')});
+ if(L==='VCF')return vcf(t);
+ if(L==='ICS')return ics(t);
+ if(L==='SRT'||L==='VTT')return subs(t);
+ V.plain(t);conv('שמור כטקסט UTF-8',async()=>[n+'.txt',t]);
+};
+const unfold=t=>t.replace(/\r?\n[ \t]/g,'').split(/\r?\n/);
+const vval=l=>l.slice(l.indexOf(':')+1).replace(/\\n/g,'\n').replace(/\\,/g,',').replace(/\\;/g,';');
+function card(title,rows){const c=document.createElement('div');c.className='card';c.dir='auto';const h=document.createElement('h3');h.textContent=title;c.append(h);rows.filter(r=>r[1]).forEach(([k,v])=>{const p=document.createElement('p');const s=document.createElement('span');s.style.color='var(--mut)';s.textContent=k+': ';p.append(s,document.createTextNode(v));c.append(p)});return c}
+function vcf(t){const box=document.createElement('div');box.className='cards';let cur=null,all=[];
+ for(const l of unfold(t)){const k=l.split(/[;:]/)[0].toUpperCase();if(k==='BEGIN')cur={tel:[],email:[]};else if(k==='END'&&cur){all.push(cur);cur=null}else if(cur){if(k==='FN')cur.fn=vval(l);else if(k==='N'&&!cur.fn)cur.fn=vval(l).split(';').reverse().join(' ').trim();else if(k==='TEL')cur.tel.push(vval(l));else if(k==='EMAIL')cur.email.push(vval(l));else if(k==='ORG')cur.org=vval(l).replace(/;/g,' ');else if(k==='TITLE')cur.title=vval(l);else if(k==='BDAY')cur.bday=vval(l);else if(k==='ADR')cur.adr=vval(l).split(';').filter(Boolean).join(', ');else if(k==='NOTE')cur.note=vval(l)}}
+ all.forEach(c=>box.append(card(c.fn||'ללא שם',[['טלפון',c.tel.join(' · ')],['מייל',c.email.join(' · ')],['ארגון',c.org],['תפקיד',c.title],['כתובת',c.adr],['יום הולדת',c.bday],['הערה',c.note]])));
+ view.replaceChildren(box);view.insertAdjacentHTML('afterbegin',`<p class="note">${all.length} אנשי קשר. כדי להוסיף אותם לאנשי הקשר: פתח את הקובץ מאפליקציית "קבצים" ← שיתוף ← "אנשי קשר".</p>`);state.text=all.map(c=>[c.fn,...c.tel,...c.email,c.org].filter(Boolean).join(' | ')).join('\n');
+}
+const icsDate=v=>{const m=/(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)(Z)?)?/.exec(v||'');if(!m)return v||'';const d=m[4]?new Date(m[7]?Date.UTC(m[1],m[2]-1,m[3],m[4],m[5]):+new Date(m[1],m[2]-1,m[3],m[4],m[5])):new Date(m[1],m[2]-1,m[3]);return d.toLocaleString('he-IL',m[4]?{dateStyle:'full',timeStyle:'short'}:{dateStyle:'full'})};
+function ics(t){const box=document.createElement('div');box.className='cards';let cur=null,all=[];
+ for(const l of unfold(t)){const k=l.split(/[;:]/)[0].toUpperCase();if(l==='BEGIN:VEVENT')cur={};else if(l==='END:VEVENT'&&cur){all.push(cur);cur=null}else if(cur)cur[k]=vval(l)}
+ all.forEach(e=>box.append(card(e.SUMMARY||'אירוע',[['מתי',icsDate(e.DTSTART)],['עד',icsDate(e.DTEND)],['איפה',e.LOCATION],['פרטים',(e.DESCRIPTION||'').slice(0,400)],['מארגן',(e.ORGANIZER||'').replace(/^mailto:/i,'')]])));
+ view.replaceChildren(box);view.insertAdjacentHTML('afterbegin',`<p class="note">${all.length} אירועים. להוספה ליומן: פתח את הקובץ מ"קבצים" או מהמייל והקש "הוסף ליומן".</p>`);state.text=all.map(e=>`${e.SUMMARY} – ${icsDate(e.DTSTART)} – ${e.LOCATION||''}`).join('\n');
+}
+function subs(t){const box=document.createElement('div');const re=/(\d\d:\d\d:\d\d[.,]\d{3}|\d\d:\d\d[.,]\d{3}) --> [^\n]*\r?\n([\s\S]*?)(?=\r?\n\r?\n|$)/g;let m,n=0;
+ while((m=re.exec(t))&&n<3000){n++;const r=document.createElement('div');r.className='cue';const tm=document.createElement('time');tm.textContent=m[1].replace(/[.,]\d+$/,'');const p=document.createElement('div');p.dir='auto';p.textContent=m[2].replace(/<[^>]+>/g,'');r.append(tm,p);box.append(r)}
+ view.replaceChildren(box);addTech([['כתוביות',n]]);
+}
+/* email */
+const b64=s=>{try{return Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0))}catch(e){return new Uint8Array()}};
+const qp=s=>{s=s.replace(/=\r?\n/g,'');const o=[];for(let i=0;i<s.length;i++){if(s[i]==='='&&/^[0-9A-F]{2}$/i.test(s.substr(i+1,2))){o.push(parseInt(s.substr(i+1,2),16));i+=2}else o.push(s.charCodeAt(i)&255)}return new Uint8Array(o)};
+const dec=(u,cs)=>{try{return new TextDecoder(cs||'utf-8').decode(u)}catch(e){return new TextDecoder().decode(u)}};
+const words=s=>(s||'').replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=\s*/g,(m,cs,e,t)=>dec(e.toUpperCase()==='B'?b64(t):qp(t.replace(/_/g,' ')),cs));
+function part(raw){const i=raw.search(/\r?\n\r?\n/),hs=raw.slice(0,i<0?raw.length:i).replace(/\r?\n[ \t]+/g,' '),body=i<0?'':raw.slice(i).replace(/^\r?\n\r?\n/,''),h={};hs.split(/\r?\n/).forEach(l=>{const j=l.indexOf(':');if(j>0)h[l.slice(0,j).toLowerCase().trim()]=l.slice(j+1).trim()});return{h,body}}
+function walk(p,acc){const ct=p.h['content-type']||'text/plain',bd=/boundary="?([^";]+)"?/i.exec(ct);
+ if(/^multipart/i.test(ct)&&bd){p.body.split('--'+bd[1]).slice(1).forEach(s=>{if(!s.startsWith('--'))walk(part(s.replace(/^\r?\n/,'')),acc)});return}
+ const enc=(p.h['content-transfer-encoding']||'').toLowerCase(),cs=(/charset="?([^";]+)/i.exec(ct)||[])[1],disp=p.h['content-disposition']||'',fn=words((/filename\*?="?([^";]+)/i.exec(disp)||/name="?([^";]+)/i.exec(ct)||[])[1]||'');
+ const bytes=enc==='base64'?b64(p.body):enc==='quoted-printable'?qp(p.body):Uint8Array.from(p.body,c=>c.charCodeAt(0)&255);
+ if(fn||/attachment/i.test(disp)||!/^text\//i.test(ct))acc.att.push({fn:fn||'attachment',bytes,ct});
+ else if(/text\/plain/i.test(ct)&&acc.plain==null)acc.plain=dec(bytes,cs);else if(/text\/html/i.test(ct)&&acc.html==null)acc.html=dec(bytes,cs)}
+V.eml=async f=>{
+ const raw=asc(new Uint8Array(await f.arrayBuffer()),0,f.size),p=part(raw),acc={att:[]};walk(p,acc);
+ const c=card(words(p.h.subject)||'(ללא נושא)',[['מאת',words(p.h.from)],['אל',words(p.h.to)],['עותק',words(p.h.cc)],['תאריך',p.h.date?new Date(p.h.date).toLocaleString('he-IL'):'']]);
+ const body=document.createElement('div');body.className='doc';body.dir='auto';body.style.marginTop='12px';
+ if(acc.html!=null)body.innerHTML=await clean(new DOMParser().parseFromString(acc.html,'text/html').body.innerHTML,{FORBID_TAGS:['img','style','form','iframe']});else body.style.whiteSpace='pre-wrap',body.textContent=acc.plain||'';
+ view.replaceChildren(c,body);
+ if(acc.att.length){const h=document.createElement('h3');h.textContent='קבצים מצורפים – הקש לפתיחה';h.style.fontSize='16px';const ul=document.createElement('ul');ul.className='list';acc.att.forEach(a=>{const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('bdi'),s=document.createElement('small');n.textContent=a.fn;s.textContent=size(a.bytes.length);b.append(n,s);b.onclick=()=>open(new File([a.bytes],a.fn),state.stack);li.append(b);ul.append(li)});view.append(h,ul)}
+ state.text=`Subject: ${words(p.h.subject)}\nFrom: ${words(p.h.from)}\n\n${acc.plain||body.textContent}`.slice(0,20000);
+};
+
+/* ---------- actions row (save / convert) ---------- */
+function actions(){
+ const a=$('#acts');a.innerHTML='';const f=state.file,e=extOf(f.name);
+ state.conv.forEach(c=>{const b=document.createElement('button');b.className='btn';b.textContent=c.l;b.onclick=async()=>{b.disabled=true;try{const[n,data]=await c.f();await saveFile(n,data)}catch(err){toast('ההמרה לא הצליחה')}b.disabled=false};a.append(b)});
+ if(state.stack.length>1&&OKEXT.includes(e)){const b=document.createElement('button');b.className='btn';b.textContent='שמור את הקובץ הזה';b.onclick=()=>saveFile(f.name,f);a.append(b)}
+ const o=document.createElement('button');o.className='btn pri';o.textContent='פתח קובץ אחר';o.onclick=()=>$('#pick').click();a.append(o);
+}
+
+/* ---------- technical details ---------- */
+let techRows=[];
+function addTech(rows){techRows.push(...rows.filter(r=>r[1]!==''&&r[1]!=null));const dl=$('#tech');dl.innerHTML=techRows.map(([k,v,m])=>`<dt>${esc(k)}</dt><dd${m?' class="mono"':''}>${v instanceof Node?'':esc(v)}</dd>`).join('');techRows.forEach(([k,v],i)=>{if(v instanceof Node)dl.children[i*2+1].append(v)})}
+function tech(f,d,head){
+ techRows=[];addTech([['סוג אמיתי',d.he+' ('+d.label+')'],['גודל',size(f.size)+` (${f.size.toLocaleString('he-IL')} בייטים)`],['סיומת בשם',extOf(f.name)?'.'+extOf(f.name):'אין'],['עודכן',f.lastModified?new Date(f.lastModified).toLocaleString('he-IL'):''],['חתימת פתיחה',[...head.slice(0,8)].map(b=>b.toString(16).padStart(2,'0')).join(' ').toUpperCase(),1]]);
+ let s='';for(let o=0;o<Math.min(head.length,512);o+=16){const r=head.slice(o,o+16);s+=o.toString(16).padStart(6,'0')+'  '+[...r].map(b=>b.toString(16).padStart(2,'0')).join(' ').padEnd(48)+'  '+[...r].map(b=>b>31&&b<127?String.fromCharCode(b):'·').join('')+'\n'}
+ $('#hex').textContent=s;$('#hexBox').open=false;
+ if(f.size<300e6&&crypto.subtle)f.arrayBuffer().then(b=>crypto.subtle.digest('SHA-256',b)).then(h=>addTech([['טביעת אצבע SHA-256',[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join(''),1]])).catch(()=>{});
+ if(d.kind==='image'&&/JPEG|HEIC|TIFF|PNG|WebP|AVIF/.test(d.label))need('exif').then(()=>exifr.parse(f,{gps:true})).then(x=>{if(!x)return;
+  const r=[['מצלמה',[x.Make,x.Model].filter(Boolean).join(' ')],['עדשה',x.LensModel],['צולם',x.DateTimeOriginal?new Date(x.DateTimeOriginal).toLocaleString('he-IL'):''],['הגדרות',[x.FNumber&&'f/'+x.FNumber,x.ExposureTime&&(x.ExposureTime<1?'1/'+Math.round(1/x.ExposureTime):x.ExposureTime)+'s',x.ISO&&'ISO '+x.ISO].filter(Boolean).join(' · ')],['גודל מקורי',x.ExifImageWidth?x.ExifImageWidth+'×'+x.ExifImageHeight:'']];
+  if(typeof x.latitude==='number'){const a=document.createElement('a');a.href=`https://maps.apple.com/?ll=${x.latitude.toFixed(6)},${x.longitude.toFixed(6)}&q=${encodeURIComponent('כאן צולמה התמונה')}`;a.textContent=`${x.latitude.toFixed(5)}, ${x.longitude.toFixed(5)} – פתח במפות`;r.push(['מיקום',a]);
+   $('#warns').insertAdjacentHTML('beforeend','<div class="warn"><strong>התמונה הזו חושפת איפה צולמה.</strong> אם אתה שולח אותה לאנשים זרים, שמור "עותק נקי" למטה – הוא בלי מיקום ובלי פרטי מצלמה.</div>')}
+  addTech(r)}).catch(()=>{});
+}
+
+/* ---------- ask Claude ---------- */
+const PRE=[['מה זה הקובץ הזה?','הסבר בקצרה מה הקובץ הזה, ממה הוא כנראה הגיע ומה אפשר לעשות איתו.'],['סכם לי','סכם את התוכן בנקודות העיקריות.'],['תרגם לעברית','תרגם את התוכן העיקרי לעברית טבעית.'],['האם זה בטוח?','האם יש סימנים שהקובץ חשוד, מתחזה או מסוכן? מה כדאי לעשות?']];
+PRE.forEach(([l,q])=>{const b=document.createElement('button');b.className='btn';b.textContent=l;b.onclick=()=>ask(q);$('#presets').append(b)});
+$('#qf').onsubmit=e=>{e.preventDefault();const q=$('#q').value.trim();if(q)ask(q)};
+let ctl;
+async function ask(q){
+ if(!AI){toast('השאלות ל-Claude לא זמינות בתצוגה הזו');return}
+ ctl?.abort();ctl=new AbortController();const out=$('#ans');out.textContent='חושב…';
+ const f=state.file,d=state.d,imgs=[];
+ try{const lim=await AI.limits?.();if(state.img&&lim?.images){const im=state.img,sc=Math.min(1,1568/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);imgs.push(await new Promise(r=>c.toBlob(r,'image/jpeg',.85)))}}catch(e){}
+ const det=techRows.filter(r=>!(r[1] instanceof Node)).map(r=>r[0]+': '+r[1]).join('\n');
+ const prompt=`אתה עוזר למשתמש אייפון להבין קובץ שפתח באפליקציה "מפתח".\nשם הקובץ: ${f.name}\nזוהה כ: ${d.he} (${d.label})\nפרטים:\n${det}\n\n${state.text?'תוכן (קטע):\n"""\n'+state.text.slice(0,24000)+'\n"""':imgs.length?'התמונה מצורפת.':'אין תוכן טקסטואלי זמין.'}\n\nהבקשה: ${q}\n\nענה בעברית פשוטה, קצר וברור, בטקסט רגיל בלי Markdown, בפסקאות קצרות.`;
+ try{const r=await AI(prompt,{images:imgs.length?imgs:undefined,signal:ctl.signal,onText:({text})=>{out.textContent=text}});out.textContent=r.text}
+ catch(e){if(e?.name==='AbortError')return;out.textContent=e?.code==='not_granted'?'צריך לאשר את הגישה ל-Claude כדי לשאול.':e?.code==='rate_limited'?'יותר מדי שאלות ברצף – נסה שוב בעוד רגע.':'לא הצלחתי לקבל תשובה כרגע.';if(e?.code==='not_granted')$('#aiSec').classList.add('hide')}
+}
+
+/* ---------- recent files (on this device only) ---------- */
+let dbp;const db=()=>dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('mafteach',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
+const tx=async(m,fn)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('f',m),s=t.objectStore('f'),r=fn(s);t.oncomplete=()=>ok(r?.result);t.onerror=()=>no(t.error)})};
+async function remember(f,d){if(state.stack.length>1)return;try{const id=f.name+'|'+f.size;await tx('readwrite',s=>s.put({id,name:f.name,label:d.label,kind:d.kind,t:Date.now(),blob:f.size<25e6?new Blob([f]):null}));const all=(await tx('readonly',s=>s.getAll())).sort((a,b)=>b.t-a.t);for(const x of all.slice(10))await tx('readwrite',s=>s.delete(x.id));showRecent(all.slice(0,10))}catch(e){}}
+function showRecent(list){const box=$('#recent');box.innerHTML='';$('#recentBox').classList.toggle('hide',!list.length);list.forEach(x=>{const b=document.createElement('button');b.className='chip';const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',COL[x.kind]||'#444');bd.textContent=x.label.slice(0,4);const n=document.createElement('bdi');n.textContent=x.name;b.append(bd,n);b.onclick=()=>x.blob?open(new File([x.blob],x.name)):toast('הקובץ גדול מדי לשמירה – בחר אותו שוב');box.append(b)})}
+tx('readonly',s=>s.getAll()).then(a=>showRecent((a||[]).sort((x,y)=>y.t-x.t).slice(0,10))).catch(()=>{});
+$('#clr').onclick=async()=>{try{await tx('readwrite',s=>s.clear())}catch(e){}showRecent([])};
+
+/* ---------- folder sorter ---------- */
+const CATS=[['תמונות','image'],['סרטונים','video'],['שמע','audio'],['PDF','pdf'],['מסמכים','docx'],['גיליונות','xlsx'],['מצגות','pptx'],['ספרים','epub'],['מיילים','eml'],['אנשי קשר ויומן','text'],['כתוביות','text'],['קוד ונתונים','text'],['ארכיונים','zip'],['גופנים','font'],['תוכנות','bin'],['אחר','bin']];
+const ZEXT={docx:['docx','DOCX','מסמך Word'],xlsx:['xlsx','XLSX','גיליון Excel'],pptx:['pptx','PPTX','מצגת PowerPoint'],epub:['epub','EPUB','ספר אלקטרוני'],pages:['iwork','PAGES','מסמך Pages'],numbers:['iwork','NUMBERS','גיליון Numbers'],key:['iwork','KEY','מצגת Keynote'],odt:['odf','ODT','מסמך OpenDocument'],odp:['odf','ODP','מצגת OpenDocument'],ods:['xlsx','ODS','גיליון OpenDocument'],apk:['bin','APK','אפליקציה לאנדרואיד'],ipa:['bin','IPA','אפליקציית iOS']};
+function catOf(d){const L=d.label;
+ if(d.kind==='image'||L==='SVG'||L==='PSD')return'תמונות';if(d.kind==='video')return'סרטונים';if(d.kind==='audio')return'שמע';if(d.kind==='pdf')return'PDF';
+ if(L==='PAGES'||L==='ODT'||d.kind==='docx'||d.kind==='rtf'||L==='TXT'||L==='MD'||(d.kind==='ole'&&L!=='XLS'&&L!=='PPT'))return'מסמכים';
+ if(d.kind==='xlsx'||L==='NUMBERS'||L==='CSV'||L==='TSV'||L==='XLS')return'גיליונות';
+ if(d.kind==='pptx'||L==='KEY'||L==='ODP'||L==='PPT')return'מצגות';
+ if(d.kind==='epub')return'ספרים';if(d.kind==='eml')return'מיילים';if(L==='VCF'||L==='ICS')return'אנשי קשר ויומן';if(L==='SRT'||L==='VTT')return'כתוביות';
+ if(d.kind==='text')return'קוד ונתונים';if(d.kind==='zip'||d.kind==='gzip'||L==='7Z'||L==='RAR')return'ארכיונים';if(d.kind==='font')return'גופנים';
+ if(['EXE','ELF','MACH-O','DMG','APK','IPA'].includes(L))return'תוכנות';return'אחר'}
+async function classify(f){
+ const u=new Uint8Array(await f.slice(0,4096).arrayBuffer());let d=sniff(u,f.name);const e=extOf(f.name);
+ if(d.kind==='zip'&&ZEXT[e])d=K(...ZEXT[e]);
+ if(d.kind==='text'){let t;try{t=new TextDecoder('utf-8').decode(u)}catch(x){t=''}d=textSub(t,e,d)}
+ return d;
+}
+let sortItems=[];
+async function sorter(items,title){
+ $('#sorter').classList.remove('hide');$('#out').classList.add('hide');$('#techSec').classList.add('hide');$('#aiSec').classList.add('hide');
+ $('#sorter').scrollIntoView({behavior:'smooth',block:'start'});
+ items=items.filter(x=>!/(^|\/)(\.DS_Store|__MACOSX|Thumbs\.db|desktop\.ini)/i.test(x.path)&&x.f.size>0);
+ $('#sTitle').textContent='ממיין…';$('#bars').innerHTML='';$('#groups').innerHTML='';$('#sActs').innerHTML='';$('#sWarn').innerHTML='';
+ for(let i=0;i<items.length;i++){const it=items[i];it.d=await classify(it.f);it.cat=catOf(it.d);if(i%25===0)$('#sSub').textContent=`סורק ${i+1} מתוך ${items.length}…`}
+ const seen={};for(let i=0;i<items.length;i++){const it=items[i];if(it.f.size>60e6||!crypto.subtle)continue;const k=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await it.f.arrayBuffer()))].slice(0,12).join('.')+'|'+it.f.size;if(seen[k])it.dup=seen[k];else seen[k]=it;if(i%25===0)$('#sSub').textContent=`מחפש כפילויות ${i+1} מתוך ${items.length}…`}
+ sortItems=items;
+ const groups={};items.forEach(it=>(groups[it.cat]=groups[it.cat]||[]).push(it));
+ const tot=items.reduce((s,x)=>s+x.f.size,0),dups=items.filter(x=>x.dup),fakes=items.filter(x=>{const e=extOf(x.f.name),ex=EXPECT[x.d.label];return e&&ex&&!ex.includes(e)});
+ $('#sTitle').textContent=`${items.length} קבצים, ${Object.keys(groups).length} סוגים`;
+ $('#sSub').textContent=`${title?title+' · ':''}${size(tot)} בסך הכל${dups.length?` · ${dups.length} כפילויות מדויקות`:''}`;
+ if(fakes.length)$('#sWarn').innerHTML=`<div class="warn"><strong>${fakes.length} קבצים עם סיומת שלא מתאימה לתוכן:</strong> ${fakes.slice(0,8).map(x=>`<bdi>${esc(x.f.name)}</bdi> (באמת ${esc(x.d.he)})`).join(' · ')}</div>`;
+ const order=CATS.map(c=>c[0]).filter(c=>groups[c]),max=Math.max(...order.map(c=>groups[c].length)),colOf=c=>COL[(CATS.find(x=>x[0]===c)||[])[1]]||'#444';
+ $('#bars').innerHTML=order.map(c=>{const g=groups[c],s=g.reduce((a,x)=>a+x.f.size,0);return`<div class="bar" style="--c:${colOf(c)}"><span>${esc(c)}</span><div class="tr"><i style="width:${Math.max(3,g.length/max*100)}%"></i></div><small>${g.length} · ${size(s)}</small></div>`}).join('');
+ const G=$('#groups');
+ const listFor=(arr)=>{const ul=document.createElement('ul');ul.className='list';arr.slice(0,1000).forEach(it=>{const li=document.createElement('li'),b=document.createElement('button'),w=document.createElement('span'),n=document.createElement('bdi'),p=document.createElement('small'),s=document.createElement('small');n.textContent=it.f.name;p.className='p';p.textContent=it.path.includes('/')?it.path.replace(/[^/]+$/,''):'';w.append(n,p);s.textContent=it.d.label+' · '+size(it.f.size);b.append(w,s);b.onclick=()=>{$('#out').classList.remove('hide');open(it.f instanceof File?it.f:new File([it.f],it.f.name))};li.append(b);ul.append(li)});return ul};
+ order.forEach(c=>{const det=document.createElement('details');det.className='grp';const sm=document.createElement('summary');const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',colOf(c));bd.textContent=groups[c].length;const t=document.createElement('span');t.textContent=c;sm.append(bd,t);det.append(sm,listFor(groups[c]));G.append(det)});
+ if(dups.length){const det=document.createElement('details');det.className='grp';det.innerHTML='<summary>כפילויות – קבצים זהים לגמרי</summary>';const ul=listFor(dups);[...ul.querySelectorAll('small.p')].forEach((p,i)=>p.textContent='זהה ל: '+dups[i].dup.path);det.append(ul);G.append(det)}
+ const zb=document.createElement('button');zb.className='btn pri';zb.textContent='הורד הכל מסודר בתיקיות (ZIP)';
+ zb.onclick=async()=>{zb.disabled=true;zb.textContent='אורז…';try{await need('zip');const z=new JSZip(),used={};
+  for(const it of items){const folder=it.dup?'כפילויות':it.cat;let nm=it.f.name,k=folder+'/'+nm,i=1;while(used[k]){nm=base(it.f.name)+` (${++i})`+(extOf(it.f.name)?'.'+extOf(it.f.name):'');k=folder+'/'+nm}used[k]=1;z.file(k,it.f)}
+  const blob=await z.generateAsync({type:'blob',compression:'STORE'},m=>{zb.textContent=`אורז… ${Math.round(m.percent)}%`});await saveFile((title?base(title):'תיקייה')+' - ממוין.zip',blob)}catch(e){toast('האריזה לא הצליחה')}zb.disabled=false;zb.textContent='הורד הכל מסודר בתיקיות (ZIP)'};
+ const back=document.createElement('button');back.className='btn';back.textContent='מיין משהו אחר';back.onclick=()=>$('#pickMany2').click();
+ $('#sActs').replaceChildren(zb,back);
+}
+
+/* ---------- input: pick, drop, paste ---------- */
+const many=fs=>{fs=[...fs].filter(Boolean);if(!fs.length)return;if(fs.length===1){$('#sorter').classList.add('hide');return open(fs[0])}sorter(fs.map(f=>({f,path:f.webkitRelativePath||f.name})),fs[0].webkitRelativePath?fs[0].webkitRelativePath.split('/')[0]:'')};
+$('#pick').onchange=e=>{many(e.target.files);e.target.value=''};
+$('#pickMany').onchange=$('#pickMany2').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)sorter(fs.map(f=>({f,path:f.webkitRelativePath||f.name})),fs[0].webkitRelativePath?fs[0].webkitRelativePath.split('/')[0]:'')};
+const slot=$('#slot');
+addEventListener('dragover',e=>{e.preventDefault();slot.classList.add('over')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)slot.classList.remove('over')});
+addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over');
+ const ens=[...(e.dataTransfer.items||[])].map(i=>i.webkitGetAsEntry?.()).filter(Boolean),files=[...e.dataTransfer.files];
+ if(!ens.some(x=>x.isDirectory))return many(files);
+ const out=[];const walk=async(en,p)=>{if(en.isFile){const f=await new Promise((ok,no)=>en.file(ok,no));out.push({f,path:p+f.name})}else{const r=en.createReader();let b;do{b=await new Promise((ok,no)=>r.readEntries(ok,no));for(const x of b)await walk(x,p+en.name+'/')}while(b.length)}};
+ for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
+addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
+const DEVICE='iphone';
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{});
+let bip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;const b=$('#inst');b.textContent='התקן כאפליקציה';b.classList.remove('hide');b.onclick=async()=>{bip.prompt();const r=await bip.userChoice;if(r.outcome==='accepted')b.classList.add('hide')}});
+if(!standalone&&DEVICE==='iphone'){const b=$('#inst');b.textContent='איך מתקינים?';b.classList.remove('hide');b.onclick=()=>$('#howto').scrollIntoView({behavior:'smooth'})}
+}
+</script>
+</body>
+</html>
