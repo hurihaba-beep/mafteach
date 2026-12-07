@@ -185,6 +185,7 @@ footer ol{padding-inline-start:20px;margin:6px 0}
 .svnm{display:flex;align-items:center;gap:6px}.svnm span{color:var(--mut);white-space:nowrap}
 .svtags{display:flex;flex-wrap:wrap;gap:6px}.svtags button{min-height:38px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:none;cursor:pointer;font-size:14px}
 .svtags button[aria-pressed=true]{background:var(--dk);color:#fff;border-color:var(--dk)}
+.svsec{margin:0;font-size:14px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--acc) 12%,transparent)}
 .svprev{margin:0;font-size:14px;color:var(--mut);overflow-wrap:anywhere}.svprev b{color:var(--ink)}
 .svchk{display:flex!important;grid-auto-flow:column;align-items:center;gap:8px!important;font-weight:400!important}.svchk input{width:22px;height:22px}
 @media(min-width:700px){.svbg{align-items:center}}
@@ -204,6 +205,13 @@ footer ol{padding-inline-start:20px;margin:6px 0}
  <label>למה הקובץ שייך?<input type="text" id="svt" dir="auto" placeholder="למשל: בנק, עבודה, ביטוח, רכב…"></label>
  <div class="svtags" id="svtags"></div>
  <label class="svchk"><input type="checkbox" id="svd"> להוסיף את התאריך של היום לשם</label>
+ <label class="svchk"><input type="checkbox" id="svl"> לנעול בסיסמה</label>
+ <div id="svlock" class="hide" style="display:grid;gap:10px">
+  <p class="svsec hide" id="svsec">הקובץ המקורי היה נעול, ולכן הנעילה מסומנת עם אותה סיסמה.</p>
+  <label>סיסמה<div class="svnm"><input type="password" id="svpw" dir="ltr" autocomplete="new-password" style="min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;width:100%"><button type="button" class="btn" id="svshow" style="min-height:46px">הצג</button></div></label>
+  <div class="svtags" id="svkind"><button type="button" data-k="aes" aria-pressed="true">נעילה חזקה (AES-256)</button><button type="button" data-k="zc" aria-pressed="false">נעילה רגילה</button></div>
+  <p class="svprev" id="svkt"></p>
+ </div>
  <p class="svprev">הקובץ יישמר בשם: <b id="svp" dir="auto"></b></p>
  <div class="acts" style="margin:0"><button class="btn pri">שמור</button><button type="button" class="btn" id="svx">ביטול</button></div>
 </form></div>
@@ -238,21 +246,32 @@ const OKEXT='gif png jpg jpeg webp mp4 webm mov txt json md docx pptx epub csv t
 const TAGS0=['עבודה','בית','בנק','ביטוח','רפואה','רכב','לימודים','קבלות','מסמכים אישיים','משפחה'];
 const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const cleanName=s=>s.replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim();
-function askName(name){return new Promise(done=>{
- const bg=$('#svbg'),ext=extOf(name),n=$('#svn'),t=$('#svt'),dt=$('#svd'),tg=$('#svtags');
+function askName(name,secret){return new Promise(done=>{
+ const bg=$('#svbg'),ext=extOf(name),n=$('#svn'),t=$('#svt'),dt=$('#svd'),tg=$('#svtags'),lk=$('#svl'),pw=$('#svpw'),kd=$('#svkind');
+ let kind='aes';lk.checked=!!secret;pw.value=secret||'';pw.type='password';$('#svsec').classList.toggle('hide',!secret);$('#svlock').classList.toggle('hide',!lk.checked);
+ const KT={aes:'הצפנה חזקה שקשה מאוד לפרוץ. נפתחת ב"מפתח" או בתוכנה כמו 7-Zip – לא בלחיצה כפולה רגילה בווינדוס או במק.',zc:'נפתחת בכל מחשב בלחיצה כפולה וסיסמה – אבל ההצפנה חלשה ואפשר לפרוץ אותה.'};
+ const pk=()=>{[...kd.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===kind));$('#svkt').textContent=KT[kind]};pk();
+ kd.onclick=e=>{const b=e.target.closest('button');if(b){kind=b.dataset.k;pk()}};
+ $('#svshow').onclick=()=>{pw.type=pw.type==='password'?'text':'password';$('#svshow').textContent=pw.type==='password'?'הצג':'הסתר'};
+ lk.onchange=()=>{$('#svlock').classList.toggle('hide',!lk.checked);paint();if(lk.checked)pw.focus()};
  n.value=ext?name.slice(0,-(ext.length+1)):name;$('#sve').textContent=ext?'.'+ext:'';t.value=lsGet('mft.lastTag','');dt.checked=lsGet('mft.date',false);
  const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
  const full=()=>{const parts=[cleanName(t.value),cleanName(n.value)||'קובץ'];if(dt.checked)parts.push(today());return parts.filter(Boolean).join(' - ')+(ext?'.'+ext:'')};
+ const shown=()=>lk.checked?full().replace(/\.[^.]+$/,'')+'.zip (נעול; בפנים: '+full()+')':full();
  const tags=[...new Set([...lsGet('mft.tags',[]),...TAGS0])].slice(0,16);
- const paint=()=>{$('#svp').textContent=full();[...tg.children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===t.value.trim()))};
+ const paint=()=>{$('#svp').textContent=shown();[...tg.children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===t.value.trim()))};
  tg.replaceChildren(...tags.map(x=>{const b=document.createElement('button');b.type='button';b.textContent=x;b.onclick=()=>{t.value=t.value.trim()===x?'':x;paint()};return b}));
  n.oninput=t.oninput=dt.onchange=paint;paint();bg.classList.remove('hide');setTimeout(()=>n.focus(),50);
  const close=v=>{bg.classList.add('hide');$('#svf').onsubmit=null;done(v)};
- $('#svx').onclick=()=>close(null);bg.onclick=e=>{if(e.target===bg)close(null)};
- $('#svf').onsubmit=e=>{e.preventDefault();const tag=cleanName(t.value);lsSet('mft.lastTag',tag);lsSet('mft.date',dt.checked);if(tag&&!TAGS0.includes(tag))lsSet('mft.tags',[tag,...lsGet('mft.tags',[]).filter(x=>x!==tag)].slice(0,8));close(full())};
+ $('#svx').onclick=()=>close(null);lk.onchange;bg.onclick=e=>{if(e.target===bg)close(null)};
+ $('#svf').onsubmit=e=>{e.preventDefault();if(lk.checked&&pw.value.length<4){toast('הסיסמה צריכה להיות לפחות 4 תווים');pw.focus();return}const tag=cleanName(t.value);lsSet('mft.lastTag',tag);lsSet('mft.date',dt.checked);if(tag&&!TAGS0.includes(tag))lsSet('mft.tags',[tag,...lsGet('mft.tags',[]).filter(x=>x!==tag)].slice(0,8));close({name:full(),lock:lk.checked?{pw:pw.value,aes:kind==='aes'}:null})};
 })}
-async function saveFile(name,data){
- const nm=await askName(name);if(!nm)return;name=nm;
+async function saveFile(name,data,secret){
+ if(secret===undefined)secret=state.pw||null;
+ const r=await askName(name,secret);if(!r)return;name=r.name;
+ if(r.lock){try{toast('נועל את הקובץ…');await need('zipjs');zip.configure({useWebWorkers:false});
+  const w=new zip.ZipWriter(new zip.BlobWriter('application/zip'),r.lock.aes?{password:r.lock.pw,encryptionStrength:3}:{password:r.lock.pw,zipCrypto:true});
+  await w.add(name,new zip.BlobReader(data instanceof Blob?data:new Blob([data])));data=await w.close();name=name.replace(/\.[^.]+$/,'')+'.zip'}catch(e){toast('הנעילה לא הצליחה – הקובץ לא נשמר');return}}
  if(!DL){try{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('ההורדה התחילה')}catch(e){toast('שמירת קבצים לא זמינה כאן')}return}
  try{await DL.save({filename:name,data});toast('נשמר ✓')}catch(e){toast(e?.code==='declined'?'השמירה בוטלה':e?.code==='rejected_extension'?'אי אפשר לשמור סוג קובץ כזה':'השמירה לא הצליחה')}
 }
@@ -314,8 +333,10 @@ const BIN={
 };
 
 /* ---------- state + entry point ---------- */
-const state={file:null,d:null,text:'',img:null,conv:[],stack:[]};
+const SECRET=new WeakMap();
+const state={pw:null,file:null,d:null,text:'',img:null,conv:[],stack:[]};
 async function open(file,parentStack=[]){
+ {const par=parentStack[parentStack.length-1];const s=SECRET.get(file)??(par?SECRET.get(par):undefined);if(s)SECRET.set(file,s);state.pw=s||null}
  state.file=file;state.text='';state.img=null;state.conv=[];state.zip=null;state.enc='';state.stack=[...parentStack,file];
  const slot=$('#slot');slot.classList.remove('turn');void slot.offsetWidth;slot.classList.add('turn');
  $('#out').classList.remove('hide');$('#techSec').classList.remove('hide');if(AI)$('#aiSec').classList.remove('hide');
@@ -477,13 +498,13 @@ async function lockedZip(f){
  $('#pwf').onsubmit=async e=>{e.preventDefault();const pw=$('#pw').value,out=$('#pwOut');if(!pw)return;out.innerHTML='<div class="loading">בודק סיסמה…</div>';
   try{await need('zipjs');zip.configure({useWebWorkers:false});
    const rd=new zip.ZipReader(new zip.BlobReader(f),{password:pw}),ents=(await rd.getEntries()).filter(x=>!x.directory&&!/(^|\/)(__MACOSX|\.DS_Store)/.test(x.filename));
-   const get=en=>en.getData(new zip.BlobWriter(),{password:pw});
+   SECRET.set(f,pw);const get=en=>en.getData(new zip.BlobWriter(),{password:pw});const mk=(b,n)=>{const x=new File([b],n);SECRET.set(x,pw);return x};
    if(ents.length)await get(ents.find(x=>x.uncompressedSize>0)||ents[0]);
    const ul=document.createElement('ul');ul.className='list';
-   ents.slice(0,500).forEach(en=>{const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('bdi'),s=document.createElement('small');n.textContent=en.filename;s.textContent=size(en.uncompressedSize||0);b.append(n,s);b.onclick=async()=>{try{open(new File([await get(en)],en.filename.split('/').pop()),state.stack)}catch(x){toast('לא הצלחתי לפתוח את הקובץ הזה')}};li.append(b);ul.append(li)});
+   ents.slice(0,500).forEach(en=>{const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('bdi'),s=document.createElement('small');n.textContent=en.filename;s.textContent=size(en.uncompressedSize||0);b.append(n,s);b.onclick=async()=>{try{open(mk(await get(en),en.filename.split('/').pop()),state.stack)}catch(x){toast('לא הצלחתי לפתוח את הקובץ הזה')}};li.append(b);ul.append(li)});
    out.replaceChildren(ul);out.insertAdjacentHTML('afterbegin',`<p class="note">✓ הסיסמה נכונה · ${ents.length} קבצים. הקש על קובץ כדי לפתוח אותו.</p>`);
-   if(ents.length>1){const sb=document.createElement('button');sb.className='btn pri';sb.textContent='מיין את כל מה שבפנים לפי סוגים';sb.onclick=async()=>{sb.disabled=true;sb.textContent='מחלץ…';const arr=[];for(const en of ents)arr.push({f:new File([await get(en)],en.filename.split('/').pop()),path:en.filename});sorter(arr,f.name)};out.prepend(sb)}
-   if(ents.length===1)open(new File([await get(ents[0])],ents[0].filename.split('/').pop()),state.stack);
+   if(ents.length>1){const sb=document.createElement('button');sb.className='btn pri';sb.textContent='מיין את כל מה שבפנים לפי סוגים';sb.onclick=async()=>{sb.disabled=true;sb.textContent='מחלץ…';const arr=[];for(const en of ents)arr.push({f:mk(await get(en),en.filename.split('/').pop()),path:en.filename});sorter(arr,f.name)};out.prepend(sb)}
+   if(ents.length===1)open(mk(await get(ents[0]),ents[0].filename.split('/').pop()),state.stack);
    state.text='קבצים בארכיון:\n'+ents.map(x=>x.filename).join('\n');
   }catch(err){const m=String(err?.message||err);out.innerHTML=`<p class="warn"><strong>${/password/i.test(m)?'הסיסמה שגויה.':'לא הצלחתי לפתוח את הארכיון.'}</strong> ${/password/i.test(m)?'נסה שוב.':esc(m)}</p>`}};
 }
@@ -625,7 +646,7 @@ async function ask(q){
 /* ---------- recent files (on this device only) ---------- */
 let dbp;const db=()=>dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('mafteach',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
 const tx=async(m,fn)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('f',m),s=t.objectStore('f'),r=fn(s);t.oncomplete=()=>ok(r?.result);t.onerror=()=>no(t.error)})};
-async function remember(f,d){if(state.stack.length>1)return;try{const id=f.name+'|'+f.size;await tx('readwrite',s=>s.put({id,name:f.name,label:d.label,kind:d.kind,t:Date.now(),blob:f.size<25e6?new Blob([f]):null}));const all=(await tx('readonly',s=>s.getAll())).sort((a,b)=>b.t-a.t);for(const x of all.slice(10))await tx('readwrite',s=>s.delete(x.id));showRecent(all.slice(0,10))}catch(e){}}
+async function remember(f,d){if(state.stack.length>1||state.pw||SECRET.get(f))return;try{const id=f.name+'|'+f.size;await tx('readwrite',s=>s.put({id,name:f.name,label:d.label,kind:d.kind,t:Date.now(),blob:f.size<25e6?new Blob([f]):null}));const all=(await tx('readonly',s=>s.getAll())).sort((a,b)=>b.t-a.t);for(const x of all.slice(10))await tx('readwrite',s=>s.delete(x.id));showRecent(all.slice(0,10))}catch(e){}}
 function showRecent(list){const box=$('#recent');box.innerHTML='';$('#recentBox').classList.toggle('hide',!list.length);list.forEach(x=>{const b=document.createElement('button');b.className='chip';const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',COL[x.kind]||'#444');bd.textContent=x.label.slice(0,4);const n=document.createElement('bdi');n.textContent=x.name;b.append(bd,n);b.onclick=()=>x.blob?open(new File([x.blob],x.name)):toast('הקובץ גדול מדי לשמירה – בחר אותו שוב');box.append(b)})}
 tx('readonly',s=>s.getAll()).then(a=>showRecent((a||[]).sort((x,y)=>y.t-x.t).slice(0,10))).catch(()=>{});
 $('#clr').onclick=async()=>{try{await tx('readwrite',s=>s.clear())}catch(e){}showRecent([])};
@@ -670,7 +691,7 @@ async function sorter(items,title){
  const zb=document.createElement('button');zb.className='btn pri';zb.textContent='הורד הכל מסודר בתיקיות (ZIP)';
  zb.onclick=async()=>{zb.disabled=true;zb.textContent='אורז…';try{await need('zip');const z=new JSZip(),used={};
   for(const it of items){const folder=it.dup?'כפילויות':it.cat;let nm=it.f.name,k=folder+'/'+nm,i=1;while(used[k]){nm=base(it.f.name)+` (${++i})`+(extOf(it.f.name)?'.'+extOf(it.f.name):'');k=folder+'/'+nm}used[k]=1;z.file(k,it.f)}
-  const blob=await z.generateAsync({type:'blob',compression:'STORE'},m=>{zb.textContent=`אורז… ${Math.round(m.percent)}%`});await saveFile((title?base(title):'תיקייה')+' - ממוין.zip',blob)}catch(e){toast('האריזה לא הצליחה')}zb.disabled=false;zb.textContent='הורד הכל מסודר בתיקיות (ZIP)'};
+  const blob=await z.generateAsync({type:'blob',compression:'STORE'},m=>{zb.textContent=`אורז… ${Math.round(m.percent)}%`});await saveFile((title?base(title):'תיקייה')+' - ממוין.zip',blob,items.map(x=>SECRET.get(x.f)).find(Boolean)||null)}catch(e){toast('האריזה לא הצליחה')}zb.disabled=false;zb.textContent='הורד הכל מסודר בתיקיות (ZIP)'};
  const back=document.createElement('button');back.className='btn';back.textContent='מיין משהו אחר';back.onclick=()=>$('#pickMany2').click();
  $('#sActs').replaceChildren(zb,back);
 }
@@ -689,7 +710,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-07.5';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-07.6';$('#ghv').textContent='גרסה '+APPV;
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='computer';
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
