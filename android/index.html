@@ -33,6 +33,9 @@ button,input,select{font:inherit;color:inherit}
 pre,.scroll{overflow-x:auto}code,pre{font:13.5px/1.5 ui-monospace,Menlo,monospace}
 .note{color:var(--mut);font-size:14px;margin:8px 0}
 .hide{display:none!important}
+.pdfbar{display:grid;gap:6px;margin-bottom:12px}.pdfbar .btn{width:100%;min-height:50px;text-decoration:none}
+.pdfnative{width:100%;height:80vh;border:0;border-radius:10px;background:#fff}
+.pdfbar .warn,.pdfbar .note{margin:0;display:block}
 #ptitle{display:none}
 @media print{
  @page{margin:12mm}
@@ -597,11 +600,25 @@ V.audio=async f=>{
 };
 V.pdf=async f=>{
  view.innerHTML='<div class="loading">טוען PDF…</div>';await need('pdf');pdfjsLib.GlobalWorkerOptions.workerSrc=LIBS.pdf[0];
- const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
- const box=document.createElement('div');box.className='pages';view.replaceChildren(box);addTech([['עמודים',doc.numPages]]);
- let next=1;const more=document.createElement('button');more.className='btn';
- const draw=async k=>{for(let i=0;i<k&&next<=doc.numPages;i++,next++){const p=await doc.getPage(next),w=box.clientWidth||600,vp0=p.getViewport({scale:1}),sc=Math.min(2.5,w/vp0.width*(devicePixelRatio||1)),vp=p.getViewport({scale:sc}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.append(c);await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}
+ const PJ='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()),cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/',useSystemFonts:true,isEvalSupported:false,fontExtraProperties:true}).promise;
+ const more=document.createElement('button');more.className='btn';
+ const box=document.createElement('div');box.className='pages';
+ const top=document.createElement('div');top.className='pdfbar';
+ const url=URL.createObjectURL(new Blob([f],{type:'application/pdf'}));
+ const nat=document.createElement('a');nat.className='btn pri';nat.href=url;nat.target='_blank';nat.rel='noopener';
+ const and=/Android/i.test(navigator.userAgent);
+ nat.textContent=IOS?'תצוגה חדה – במציג של האייפון':and?'תצוגה חדה – באפליקציית PDF':'תצוגה חדה – במציג של הדפדפן';
+ if(and){nat.onclick=async e=>{const file=new File([f],f.name||'file.pdf',{type:'application/pdf'});if(navigator.canShare?.({files:[file]})){e.preventDefault();try{await navigator.share({files:[file]})}catch(x){}}}}
+ else if(!IOS&&!inClaude()){nat.onclick=e=>{e.preventDefault();const fr=document.createElement('iframe');fr.src=url;fr.className='pdfnative';fr.title=f.name;box.replaceWith(fr);nat.remove();more.remove()}}
+ const hint=document.createElement('p');hint.className='note';hint.textContent='אם הכתב נראה שבור או לא חד – התצוגה החדה מציגה את המסמך בדיוק כמו המקור, וחדה בכל זום.';
+ top.append(nat,hint);view.replaceChildren(top,box);addTech([['עמודים',doc.numPages]]);
+ let next=1;
+ const draw=async k=>{for(let i=0;i<k&&next<=doc.numPages;i++,next++){const p=await doc.getPage(next),w=box.clientWidth||600,vp0=p.getViewport({scale:1}),sc=Math.min(4,Math.max(2,w/vp0.width*(devicePixelRatio||1)*1.5)),vp=p.getViewport({scale:sc}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.append(c);await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}
   more.textContent=`עוד עמודים (${doc.numPages-next+1} נותרו)`;if(next<=doc.numPages)view.append(more);else more.remove()};
+ (async()=>{try{const p1=await doc.getPage(1),ol=await p1.getOperatorList(),tc=await p1.getTextContent();let miss=false;
+  for(let i=0;i<ol.fnArray.length;i++)if(ol.fnArray[i]===pdfjsLib.OPS.setFont){try{const fo=p1.commonObjs.get(ol.argsArray[i][0]);if(fo&&fo.missingFile)miss=true}catch(e){}}
+  const nonLatin=tc.items.some(x=>/[^\x00-\x7f]/.test(x.str));
+  if(miss&&nonLatin){hint.className='warn';hint.innerHTML='<strong>המסמך הזה משתמש בגופן שלא שמור בתוכו,</strong> ולכן כאן האותיות עלולות להיראות שבורות או במקום הלא נכון. לחץ על הכפתור למעלה כדי לראות אותו בדיוק כמו המקור.';setLock('ok','✓ פתוח – מומלץ: תצוגה חדה')}}catch(e){}})();
  more.onclick=()=>draw(6);state.pdfAll=async()=>{while(next<=doc.numPages)await draw(8)};await draw(4);
  let t='';for(let i=1;i<=Math.min(doc.numPages,25)&&t.length<30000;i++){const c=await (await doc.getPage(i)).getTextContent();t+=c.items.map(x=>x.str).join(' ')+'\n\n'}
  state.text=t;if(t.trim())conv('חלץ את הטקסט (TXT)',async()=>[base(f.name)+'.txt',t]);else addTech([['טקסט','PDF סרוק – אין שכבת טקסט']]);
@@ -1307,7 +1324,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-08.13';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-08.14';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='android';
