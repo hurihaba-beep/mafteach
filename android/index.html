@@ -113,7 +113,7 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
   <label class="btn sortbtn"><input type="file" id="pickMany" multiple webkitdirectory class="vh">מיין תיקייה שלמה לפי סוגים</label>
   <label class="btn sortbtn"><input type="file" id="pickMany2" multiple class="vh">מיין הרבה קבצים</label>
   <button type="button" class="btn sortbtn hide" id="cleanDir">מיין ונקה תיקייה במחשב (כולל מחיקה)</button>
-  <p class="tip hide" id="iosTip">באייפון: אפשר לבחור הרבה קבצים בבת אחת, או ללחוץ לחיצה ארוכה על תיקייה באפליקציית "קבצים", לבחור "דחוס" ולהכניס לכאן את קובץ ה-ZIP – מפתח ימיין את כל מה שבתוכו.</p>
+  <p class="tip hide" id="iosTip">באייפון, הדרך הכי בטוחה לתיקייה שלמה: באפליקציית "קבצים" לחיצה ארוכה על התיקייה ← "דחוס", ואז "מיין הרבה קבצים" ← בחר את ה-ZIP. אם התיקייה עם סמל ענן – קודם "הורד" אותה לטלפון.</p>
   <div class="hint"><i>PDF</i><i>Word</i><i>Excel</i><i>PowerPoint</i><i>HEIC</i><i>ZIP</i><i>וידאו ושמע</i><i>מיילים .eml</i><i>אנשי קשר</i><i>יומן</i><i>גופנים</i><i>Pages / Numbers / Keynote</i><i>ועוד הרבה</i></div>
  </div>
 </header>
@@ -1241,7 +1241,32 @@ async function pickDirForClean(){
 /* ---------- input: pick, drop, paste ---------- */
 const many=fs=>{fs=[...fs].filter(Boolean);if(!fs.length)return;SB=null;if(fs.length===1){$('#sorter').classList.add('hide');return open(fs[0])}sorter(fs.map(f=>({f,path:f.webkitRelativePath||f.name})),fs[0].webkitRelativePath?fs[0].webkitRelativePath.split('/')[0]:'')};
 $('#pick').onchange=e=>{many(e.target.files);e.target.value=''};
-$('#pickMany').onchange=$('#pickMany2').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)sorter(fs.map(f=>({f,path:f.webkitRelativePath||f.name})),fs[0].webkitRelativePath?fs[0].webkitRelativePath.split('/')[0]:'')};
+$('#pickMany').onchange=$('#pickMany2').onchange=e=>{const fs=[...e.target.files],isDir=e.target.id==='pickMany';e.target.value='';pickedForSort(fs,isDir)};
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+async function pickedForSort(fs,isDir){
+ const title=fs[0]?.webkitRelativePath?fs[0].webkitRelativePath.split('/')[0]:'';
+ if(!fs.length){if(isDir)return folderHelp('none');return}
+ const real=fs.filter(f=>f.size>0);
+ if(!real.length)return folderHelp('cloud',fs.length);
+ if(real.length===1){const u=new Uint8Array(await real[0].slice(0,4).arrayBuffer());
+  if(u[0]===0x50&&u[1]===0x4b){try{await need('zip');const z=await JSZip.loadAsync(real[0]);const ents=Object.values(z.files).filter(x=>!x.dir&&!/(^|\/)(__MACOSX|\.DS_Store)/.test(x.name));
+    if(ents.length){$('#sorter').classList.remove('hide');$('#sTitle').textContent='פותח את התיקייה…';const arr=[];for(const it of ents)arr.push({f:new File([await it.async('blob')],it.name.split('/').pop(),{lastModified:it.date?+it.date:Date.now()}),path:it.name});return sorter(arr,real[0].name.replace(/\.zip$/i,''))}}catch(e){}
+   SB=null;$('#sorter').classList.add('hide');return open(real[0])}}
+ sorter(fs.map(f=>({f,path:f.webkitRelativePath||f.name})),title);
+ if(real.length<fs.length)toast(`${fs.length-real.length} קבצים לא נפתחו – כנראה שהם עדיין ב-iCloud ולא הורדו לטלפון`);
+}
+function folderHelp(kind,n){
+ const ios=IOS,lines=kind==='cloud'?[
+  `בחרת תיקייה עם ${n} קבצים, אבל הם עדיין לא נמצאים בטלפון – הם שמורים ב-iCloud (רואים את זה לפי סמל הענן ליד שם התיקייה).`,'',
+  'מה לעשות:','1. פתח את אפליקציית "קבצים".','2. לחיצה ארוכה על התיקייה ← "הורד" (חץ עם ענן). חכה שהענן ייעלם.','3. חזור למפתח ובחר את התיקייה שוב.']
+ :ios?[
+  'האייפון לא מסר למפתח את הקבצים שבתיקייה. בחירת תיקייה שלמה עובדת רק בגרסאות iOS חדשות, וגם בהן לא תמיד.','',
+  'שתי דרכים שעובדות תמיד:','',
+  'דרך א׳ – בחירת הקבצים עצמם:','1. לחץ "מיין הרבה קבצים".','2. היכנס לתיקייה, לחץ "בחר" (למעלה) וסמן את הקבצים.','3. לחץ "פתיחה".','',
+  'דרך ב׳ – תיקייה שלמה בבת אחת:','1. באפליקציית "קבצים": לחיצה ארוכה על התיקייה ← "דחוס".','2. נוצר קובץ ZIP ליד התיקייה.','3. במפתח: "מיין הרבה קבצים" ← בחר את ה-ZIP. מפתח יפתח וימיין את כל מה שבתוכו.']
+ :['לא התקבלו קבצים מהתיקייה. נסה שוב, או גרור את התיקייה ישר לחלון של מפתח.'];
+ confirmDlg(kind==='cloud'?'הקבצים עדיין ב-iCloud':'לא התקבלו קבצים מהתיקייה',lines,'הבנתי');
+}
 {const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),and=/Android/i.test(ua);
  if(ios)$('#iosTip').classList.remove('hide');
  if(and)$('#slotSub').textContent='מהקבצים, מהגלריה או מ-Google Drive';
@@ -1267,7 +1292,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-08.9';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-08.10';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='android';
