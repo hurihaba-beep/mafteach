@@ -150,6 +150,14 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 .pages canvas{display:block;width:100%;height:auto;margin:0 0 12px;border-radius:6px;box-shadow:0 1px 6px #0002;background:#fff}
 .doc{line-height:1.7;overflow-wrap:anywhere}.doc img{max-width:100%;height:auto}.doc table{border-collapse:collapse}.doc td,.doc th{border:1px solid var(--line);padding:4px 8px}
 .txt{white-space:pre;margin:0;max-height:70vh;overflow:auto;direction:ltr;text-align:left;unicode-bidi:plaintext}
+.hljs-keyword,.hljs-built_in,.hljs-selector-tag,.hljs-meta .hljs-keyword{color:light-dark(#a626a4,#d38cf5)}
+.hljs-string,.hljs-regexp,.hljs-template-tag,.hljs-addition{color:light-dark(#2e7d32,#8fd18b)}
+.hljs-number,.hljs-literal,.hljs-symbol{color:light-dark(#b45309,#f0b35b)}
+.hljs-comment,.hljs-quote{color:light-dark(#8a8a8a,#7d7d7d);font-style:italic}
+.hljs-title,.hljs-title.function_,.hljs-section{color:light-dark(#1f4fff,#86a0ff)}
+.hljs-attr,.hljs-attribute,.hljs-property,.hljs-variable,.hljs-params{color:light-dark(#b3261e,#ff9b8f)}
+.hljs-type,.hljs-class .hljs-title,.hljs-title.class_{color:light-dark(#0e7490,#67d4e8)}
+.hljs-tag,.hljs-name{color:light-dark(#b3261e,#ff9b8f)}.hljs-deletion{color:var(--warn)}
 .txt.wrapon{white-space:pre-wrap;overflow-wrap:anywhere}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
 .tabs button{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:none;cursor:pointer;font-size:14px}
@@ -287,7 +295,7 @@ let toastT;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('
 
 /* ---------- libraries, loaded only when needed ---------- */
 const CF='https://cdnjs.cloudflare.com/ajax/libs/',JD='https://cdn.jsdelivr.net/npm/';
-const LIBS={pdf:[CF+'pdf.js/3.11.174/pdf.worker.min.js',CF+'pdf.js/3.11.174/pdf.min.js'],mammoth:[CF+'mammoth/1.6.0/mammoth.browser.min.js'],xlsx:[CF+'xlsx/0.18.5/xlsx.full.min.js'],zip:[CF+'jszip/3.10.1/jszip.min.js'],md:[CF+'marked/9.1.6/marked.min.js'],pure:[CF+'dompurify/3.0.6/purify.min.js'],heic:[JD+'heic2any@0.0.4/dist/heic2any.min.js'],exif:[JD+'exifr@7.1.3/dist/full.umd.js'],zipjs:[JD+'@zip.js/zip.js@2.7.52/dist/zip-full.min.js']};
+const LIBS={hljs:[CF+'highlight.js/11.9.0/highlight.min.js'],pdf:[CF+'pdf.js/3.11.174/pdf.worker.min.js',CF+'pdf.js/3.11.174/pdf.min.js'],mammoth:[CF+'mammoth/1.6.0/mammoth.browser.min.js'],xlsx:[CF+'xlsx/0.18.5/xlsx.full.min.js'],zip:[CF+'jszip/3.10.1/jszip.min.js'],md:[CF+'marked/9.1.6/marked.min.js'],pure:[CF+'dompurify/3.0.6/purify.min.js'],heic:[JD+'heic2any@0.0.4/dist/heic2any.min.js'],exif:[JD+'exifr@7.1.3/dist/full.umd.js'],zipjs:[JD+'@zip.js/zip.js@2.7.52/dist/zip-full.min.js']};
 const got={};
 const script=u=>got[u]||(got[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete got[u];no(new Error('לא הצלחתי לטעון רכיב – בדוק חיבור לאינטרנט'))};document.head.appendChild(s)}));
 const need=async(...ks)=>{for(const k of ks)for(const u of LIBS[k])await script(u)};
@@ -461,8 +469,8 @@ async function open(file,parentStack=[]){
  state.d=d;
  header(file,d);tech(file,d,head);
  $('#out').scrollIntoView({behavior:'smooth',block:'start'});
- try{await (V[d.kind]||V.bin)(file,d)}catch(err){view.innerHTML=`<p class="warn"><strong>לא הצלחתי להציג את הקובץ.</strong> ${esc(err.message||err)}</p>`;await V.bin(file,d,true)}
- actions();remember(file,d);if(!view.querySelector('.warn strong')||d.locked||d.kind==='mft')setLock(d.locked||d.kind==='mft'?'lockd':'ok');
+ let failed=false;try{await (V[d.kind]||V.bin)(file,d)}catch(err){failed=true;view.innerHTML=`<p class="warn"><strong>לא הצלחתי להציג את הקובץ.</strong> ${esc(err.message||err)}</p>`;await V.bin(file,d,true)}
+ actions();remember(file,d);if(d.locked||d.kind==='mft')setLock('lockd');else if(!failed)setLock('ok');
 }
 function header(f,d){
  $('#bd').textContent=d.label.slice(0,6);$('#bd').style.setProperty('--c',COL[d.kind]||'#444');
@@ -482,6 +490,7 @@ async function readText(f){
  if(u[0]===0xfe&&u[1]===0xff)return{t:new TextDecoder('utf-16be').decode(u),enc:'UTF-16'};
  try{return{t:new TextDecoder('utf-8',{fatal:!big}).decode(u),enc:'UTF-8'}}catch(e){return{t:new TextDecoder('windows-1255').decode(u),enc:'Windows-1255 (עברית ישנה – תוקן אוטומטית)'}}
 }
+const LANG={js:['javascript','קוד JavaScript'],mjs:['javascript','מודול JavaScript'],cjs:['javascript','מודול JavaScript (Node)'],jsx:['javascript','קוד React (JSX)'],ts:['typescript','קוד TypeScript'],tsx:['typescript','קוד React (TSX)'],mts:['typescript','מודול TypeScript'],py:['python','קוד Python'],swift:['swift','קוד Swift'],java:['java','קוד Java'],kt:['kotlin','קוד Kotlin'],c:['c','קוד C'],h:['c','קובץ כותרת C'],cpp:['cpp','קוד C++'],hpp:['cpp','קובץ כותרת C++'],cs:['csharp','קוד C#'],go:['go','קוד Go'],rs:['rust','קוד Rust'],rb:['ruby','קוד Ruby'],php:['php','קוד PHP'],sh:['bash','סקריפט Shell'],bash:['bash','סקריפט Bash'],zsh:['bash','סקריפט Zsh'],ps1:['powershell','סקריפט PowerShell'],bat:['dos','קובץ פקודות של ווינדוס'],cmd:['dos','קובץ פקודות של ווינדוס'],css:['css','גיליון סגנונות CSS'],scss:['scss','גיליון סגנונות SCSS'],sql:['sql','שאילתות SQL'],yaml:['yaml','קובץ הגדרות YAML'],yml:['yaml','קובץ הגדרות YAML'],toml:['ini','קובץ הגדרות TOML'],ini:['ini','קובץ הגדרות INI'],env:['bash','קובץ משתני סביבה'],xml:['xml','קובץ XML'],plist:['xml','קובץ הגדרות של אפל'],gpx:['xml','מסלול GPS (GPX)'],kml:['xml','מפה (KML)'],lua:['lua','קוד Lua'],r:['r','קוד R'],dart:['dart','קוד Dart'],vue:['xml','רכיב Vue'],svelte:['xml','רכיב Svelte'],gradle:['gradle','קובץ בנייה Gradle'],dockerfile:['dockerfile','Dockerfile']};
 function textSub(t,e,d){
  const s=t.slice(0,600).trimStart(),lo=s.toLowerCase();
  if(lo.startsWith('begin:vcard')||e==='vcf')return K('text','VCF','כרטיס איש קשר');
@@ -494,7 +503,10 @@ function textSub(t,e,d){
  if(/^(csv|tsv)$/.test(e))return K('text',e.toUpperCase(),'טבלת '+e.toUpperCase());
  if(/^(md|markdown)$/.test(e))return K('text','MD','מסמך Markdown');
  if(/^html?$/.test(e)||lo.startsWith('<!doctype html')||lo.startsWith('<html'))return K('text','HTML','דף אינטרנט');
- if(/^(js|ts|jsx|tsx|py|swift|java|kt|c|h|cpp|cs|go|rs|rb|php|sh|css|scss|sql|yaml|yml|toml|ini|xml|plist|gpx|kml|lua|r|m|dart)$/.test(e))return K('text',e.toUpperCase(),'קוד / נתונים ('+e+')');
+ if(LANG[e])return Object.assign(K('text',e.toUpperCase(),LANG[e][1]),{code:LANG[e][0]});
+ if(/^#!\/.*\b(bash|sh|zsh)\b/.test(s))return Object.assign(K('text','SH','סקריפט Shell'),{code:'bash'});
+ if(/^#!\/.*\bpython/.test(s))return Object.assign(K('text','PY','קוד Python'),{code:'python'});
+ if(/^#!\/.*\bnode\b/.test(s))return Object.assign(K('text','JS','קוד JavaScript'),{code:'javascript'});
  return K('text',e&&e.length<5?e.toUpperCase():'TXT','קובץ טקסט');
 }
 async function refineZip(f,d){
@@ -693,6 +705,45 @@ V.bin=async(f,d,quiet)=>{
 };
 function strings(u){const r=[];let s='';for(const b of u){if(b>=32&&b<127)s+=String.fromCharCode(b);else{if(s.length>=5)r.push(s);s=''}if(r.length>2000)break}return r}
 
+
+/* code files: highlighting, structure, quick safety scan */
+const RISK=[
+ ['פונה לאינטרנט',/\bfetch\s*\(|XMLHttpRequest|new\s+WebSocket|\baxios\b|https?\.request|requests\.(get|post|put)|urllib|urlopen|curl\s|wget\s|Invoke-WebRequest|navigator\.sendBeacon/],
+ ['מריץ קוד שנבנה בזמן ריצה',/\beval\s*\(|new\s+Function\s*\(|\bexec\s*\(\s*['"`]|setTimeout\s*\(\s*['"`]/],
+ ['מריץ פקודות במחשב',/child_process|\bspawn\s*\(|execSync|subprocess|os\.system|Runtime\.getRuntime|Start-Process|shell_exec|\bsystem\s*\(/],
+ ['קורא או כותב קבצים במחשב',/require\(\s*['"](node:)?fs['"]|from\s+['"](node:)?fs(\/promises)?['"]|\bopen\s*\([^)]*['"][wa]b?\+?['"]|os\.remove|shutil\.rmtree|\bunlink\s*\(|Remove-Item|\brm\s+-rf\b|\bdel\s+\/[sq]/i],
+ ['ניגש לנתוני הדפדפן',/document\.cookie|localStorage|sessionStorage|indexedDB/],
+ ['מתקין חבילות',/npm\s+install|pip\s+install|apt(-get)?\s+install|brew\s+install/],
+ ['מטפל בסיסמאות או במפתחות',/password\s*[:=]\s*['"][^'"]{3,}|api[_-]?key\s*[:=]\s*['"][^'"]{8,}|secret\s*[:=]\s*['"][^'"]{8,}|BEGIN (RSA |EC )?PRIVATE KEY/i],
+];
+function codeOutline(t,lang){
+ const out=[],L=t.split('\n');
+ const pats=lang==='python'?[/^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)/,/^\s*class\s+([A-Za-z_]\w*)/]:
+  ['javascript','typescript'].includes(lang)?[/^\s*export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|class|const|let|var)\s+([A-Za-z_$][\w$]*)/,/^\s*(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)/,/^\s*class\s+([A-Za-z_$][\w$]*)/]:
+  [/^\s*(?:public|private|static|func|fn|def|function|sub)\s+[^(]*?([A-Za-z_]\w*)\s*\(/];
+ L.forEach((line,i)=>{for(const p of pats){const m=p.exec(line);if(m){out.push({n:m[1],line:i+1,exp:/^\s*export/.test(line)});break}}});
+ return out;
+}
+V.code=async(f,d,t)=>{
+ const lang=d.code,lines=t.split('\n').length,ol=codeOutline(t,lang),exp=ol.filter(x=>x.exp);
+ const imports=[...t.matchAll(/^\s*(?:import\s[^'"\n;]*['"]([^'"]+)['"]|(?:const|let|var)\s+\w+\s*=\s*require\(\s*['"]([^'"]+)['"]\)|from\s+([\w.]+)\s+import|import\s+([\w.]+))/gm)].map(m=>m[1]||m[2]||m[3]||m[4]).filter(Boolean);
+ const risks=RISK.filter(([,re])=>re.test(t)).map(([n])=>n);
+ addTech([['שפה',d.he],['שורות',lines.toLocaleString('he-IL')],['פונקציות ומחלקות',ol.length||''],['ייצוא (export)',exp.length||''],['תלויות',[...new Set(imports)].slice(0,12).join(', ')]]);
+ const top=document.createElement('div');top.style.cssText='display:grid;gap:10px;margin-bottom:12px';
+ const sc=document.createElement('div');sc.className='warn';
+ if(risks.length){sc.innerHTML='<strong>בדיקה מהירה – הקוד הזה:</strong> ';sc.append(document.createTextNode(risks.join(' · ')+'. זה לא אומר שהוא מסוכן, אבל אל תריץ אותו אם אתה לא סומך על מי ששלח.'))}
+ else{sc.style.cssText='background:color-mix(in srgb,#2fbf62 12%,transparent);border-color:color-mix(in srgb,#2fbf62 50%,transparent)';sc.innerHTML='<strong style="color:#1f9d55">בדיקה מהירה: לא נמצאו פעולות רגישות</strong> – הקוד לא פונה לאינטרנט, לא מריץ פקודות, לא ניגש לקבצים ולא לנתוני הדפדפן. (בדיקה אוטומטית, לא סקירת אבטחה מלאה.)'}
+ top.append(sc);
+ if(ol.length){const det=document.createElement('details');det.innerHTML=`<summary>מבנה הקוד – ${ol.length} פונקציות${exp.length?`, ${exp.length} מיוצאות`:''}</summary>`;const ul=document.createElement('ul');ul.className='list';ul.style.columns='2 220px';
+  ol.slice(0,300).forEach(o=>{const li=document.createElement('li');li.style.cssText='break-inside:avoid;display:flex;justify-content:space-between;gap:8px;padding:4px 0;direction:ltr';const a=document.createElement('code');a.textContent=o.n+(o.exp?'':'');if(o.exp)a.style.fontWeight='700';const s=document.createElement('small');s.textContent='שורה '+o.line;li.append(a,s);ul.append(li)});det.append(ul);top.append(det)}
+ const ask=document.createElement('p');ask.className='note';ask.style.margin='0';ask.textContent=AI?'רוצה הסבר במילים פשוטות? שאל את Claude למטה: "מה הקוד הזה עושה?"':'';if(AI)top.append(ask);
+ V.plain(t);view.prepend(top);
+ const pre=view.querySelector('pre.txt');pre.classList.remove('wrapon');pre.dir='ltr';pre.style.textAlign='left';
+ if(t.length<400000)try{await need('hljs');const r=hljs.getLanguage(lang)?hljs.highlight(t,{language:lang,ignoreIllegals:true}):hljs.highlightAuto(t);pre.innerHTML=r.value;pre.classList.add('hljs')}catch(e){}
+ state.text=t.slice(0,30000);
+ conv('שמור כקובץ טקסט',async()=>[base(f.name)+'.txt',t]);
+};
+
 /* text-like files */
 V.plain=(t,dirAuto)=>{
  const bar=document.createElement('div');bar.className='acts';bar.style.marginTop='0';const pre=document.createElement('pre');pre.className='txt wrapon';if(/[\u0590-\u05FF]/.test(t.slice(0,2000))){pre.dir='auto';pre.style.textAlign='start'}
@@ -714,6 +765,7 @@ V.text=async(f,d)=>{
  if(L==='CSV'||L==='TSV')return V.xlsx(f,d,t);
  if(L==='MD'){await need('md');const html=await clean(marked.parse(t));conv('המר לדף HTML',async()=>[n+'.html','<!DOCTYPE html><meta charset="utf-8"><body dir="auto">'+html]);return withSource(async b=>{const div=document.createElement('div');div.className='doc';div.dir='auto';div.innerHTML=html;b.append(div)})}
  if(L==='HTML')return withSource(async b=>{const div=document.createElement('div');div.className='doc';div.dir='auto';div.innerHTML=await clean(new DOMParser().parseFromString(t,'text/html').body.innerHTML);b.append(div);b.insertAdjacentHTML('afterbegin','<p class="note">תצוגה בטוחה – בלי סקריפטים ובלי עיצוב חיצוני.</p>')});
+ if(d.code)return V.code(f,d,t);
  if(L==='VCF')return vcf(t);
  if(L==='ICS')return ics(t);
  if(L==='SRT'||L==='VTT')return subs(t);
@@ -1004,7 +1056,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-08.4';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-08.5';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='android';
