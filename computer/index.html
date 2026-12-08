@@ -125,6 +125,7 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 .chip{flex:none;scroll-snap-align:start;display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px 6px 8px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;cursor:pointer;max-width:230px}
 .chip .bd{width:34px;height:34px;font-size:10px}
 .chipx{flex:none;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;color:var(--mut);font-size:13px;margin-inline-start:2px}.chipx:hover{background:var(--line);color:var(--ink)}
+.chip .ago{color:var(--mut);font-size:11.5px}
 .chip bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 </style>
 <style>
@@ -200,11 +201,25 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 .bar small{color:var(--mut);white-space:nowrap}
 .grp{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:4px 14px;margin-bottom:8px}
 .grp summary{gap:10px}.grp summary .bd{width:30px;height:30px;font-size:10px;border-radius:8px}
-.ssel{position:sticky;top:0;z-index:5;display:grid;gap:8px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px}
-.ssel.on{border-color:var(--acc);box-shadow:0 6px 20px #0002}
+.ssel{position:relative;top:0;z-index:5;display:grid;gap:8px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px}
+.ssel.on{position:sticky;border-color:var(--acc);box-shadow:0 6px 20px #0002}
 .srow{display:flex;align-items:center;gap:6px}.srow>button{flex:1}
 .scb{width:24px;height:24px;flex:none;accent-color:var(--acc);cursor:pointer}
 .dupb{display:inline-block;color:#fff;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:99px;margin-inline-start:8px;vertical-align:1px;white-space:nowrap}
+.when{display:block;color:var(--mut);font-size:12.5px;direction:rtl;margin-top:1px}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}
+.vbar label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut)}
+.vbar select{min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px;font-size:15px}
+.vgrid{min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);padding:0 12px;cursor:pointer;font-size:14px}
+.vgrid[aria-pressed=true]{background:var(--dk);color:#fff;border-color:var(--dk)}
+.grid{list-style:none;margin:6px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.tile{position:relative;display:block!important}
+.tile button{width:100%;aspect-ratio:1;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:0;overflow:hidden;position:relative;display:grid;place-items:center;cursor:pointer}
+.tile img{width:100%;height:100%;object-fit:cover}
+.tile small{position:absolute;inset-inline:0;bottom:0;background:linear-gradient(transparent,#000a);color:#fff;font-size:11px;padding:10px 6px 4px;text-align:start}
+.tile .scb{position:absolute;top:6px;inset-inline-start:6px;background:#fff;border-radius:6px}
+.tmark{position:absolute;top:8px;inset-inline-end:8px;width:12px;height:12px;border-radius:50%;border:2px solid #fff}
+.tile .bd{width:52px;height:52px}
 .dupb.sim{background:transparent!important;border:1.5px dashed;font-weight:700}
 .dupsum{display:grid;gap:4px;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--card)}
 .dupsum .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px}.dupsum .dsh{border:2px dashed #7c3aed}
@@ -1018,7 +1033,8 @@ function checkHash(){const m=/^#c=(MFTC1\.[A-Za-z0-9_-]+)/.exec(location.hash);i
 let dbp;const db=()=>dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('mafteach',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
 const tx=async(m,fn)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('f',m),s=t.objectStore('f'),r=fn(s);t.oncomplete=()=>ok(r?.result);t.onerror=()=>no(t.error)})};
 async function remember(f,d){if(state.stack.length>1||state.pw||SECRET.get(f))return;try{const id=f.name+'|'+f.size,buf=f.size<25e6?await withTimeout(f.arrayBuffer(),15000):null;await tx('readwrite',s=>s.put({id,name:f.name,label:d.label,kind:d.kind,t:Date.now(),buf}));const all=(await tx('readonly',s=>s.getAll())).sort((a,b)=>b.t-a.t);for(const x of all.slice(10))await tx('readwrite',s=>s.delete(x.id));showRecent(all.slice(0,10))}catch(e){}}
-function showRecent(list){const box=$('#recent');box.innerHTML='';$('#recentBox').classList.toggle('hide',!list.length);list.forEach(x=>{const b=document.createElement('button');b.className='chip';const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',COL[x.kind]||'#444');bd.textContent=x.label.slice(0,4);const n=document.createElement('bdi');n.textContent=x.name;b.append(bd,n);const del=document.createElement('span');del.className='chipx';del.textContent='✕';del.title='הסר מהרשימה';del.setAttribute('role','button');del.setAttribute('aria-label','הסר את '+x.name+' מהרשימה');del.onclick=async ev=>{ev.stopPropagation();try{await tx('readwrite',s=>s.delete(x.id));showRecent((await tx('readonly',s=>s.getAll())).sort((a,c)=>c.t-a.t).slice(0,10))}catch(_){}};b.append(del);
+function agoText(t){const s=(Date.now()-t)/1e3;return s<60?'עכשיו':s<3600?`לפני ${Math.round(s/60)} דק׳`:s<86400?`לפני ${Math.round(s/3600)} שע׳`:new Date(t).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})+' '+HM(t)}
+function showRecent(list){const box=$('#recent');box.innerHTML='';$('#recentBox').classList.toggle('hide',!list.length);list.forEach(x=>{const b=document.createElement('button');b.className='chip';const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',COL[x.kind]||'#444');bd.textContent=x.label.slice(0,4);const n=document.createElement('bdi');n.textContent=x.name;const ago=document.createElement('small');ago.className='ago';ago.textContent=agoText(x.t);const tw=document.createElement('span');tw.style.cssText='display:grid;min-width:0;text-align:start';tw.append(n,ago);b.append(bd,tw);const del=document.createElement('span');del.className='chipx';del.textContent='✕';del.title='הסר מהרשימה';del.setAttribute('role','button');del.setAttribute('aria-label','הסר את '+x.name+' מהרשימה');del.onclick=async ev=>{ev.stopPropagation();try{await tx('readwrite',s=>s.delete(x.id));showRecent((await tx('readonly',s=>s.getAll())).sort((a,c)=>c.t-a.t).slice(0,10))}catch(_){}};b.append(del);
   b.onclick=async()=>{if(!x.buf&&!x.blob){toast('הקובץ גדול מדי לשמירה ברשימה – בחר אותו שוב');return}
   SB=null;b.disabled=true;try{const buf=x.buf||await withTimeout(x.blob.arrayBuffer(),5000);$('#sorter').classList.add('hide');await open(new File([buf],x.name))}
   catch(e){toast('העותק השמור של הקובץ כבר לא זמין – בחר אותו שוב מהקבצים');try{await tx('readwrite',s=>s.delete(x.id));showRecent((await tx('readonly',s=>s.getAll())).sort((a,c)=>c.t-a.t).slice(0,10))}catch(_){}}
@@ -1055,6 +1071,7 @@ async function sorter(items,title,canDelete){
  for(let i=0;i<items.length;i++){const it=items[i];if(it.f.size>200e6||!crypto.subtle)continue;it.hk=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await it.f.arrayBuffer()))].slice(0,16).join('.')+'|'+it.f.size;if(i%25===0)$('#sSub').textContent=`מחפש כפילויות ${i+1} מתוך ${items.length}…`}
  const imgs=items.filter(it=>it.d.kind==='image'&&/JPEG|PNG|WebP|GIF|BMP|HEIC|AVIF|TIFF/.test(it.d.label)&&it.f.size<60e6);
  for(let i=0;i<imgs.length;i++){imgs[i].ph=await phash(imgs[i].f);if(i%10===0)$('#sSub').textContent=`משווה תמונות ${i+1} מתוך ${imgs.length}…`}
+ await fileDates(items,!!canDelete);
  sortItems=items;sortTitle=title||'';sortSel=new Set();sortCanDelete=!!canDelete;renderSort();
 }
 async function phash(f){
@@ -1075,6 +1092,35 @@ function simGroups(){
  gs.forEach((g,i)=>{g.sort((a,b)=>b.f.size-a.f.size);g.forEach((it,j)=>{it.sg=i;it.sk=j===0})});
  return gs;
 }
+function nameDate(n){
+ let m=/(20\d\d)[-_.]?(0[1-9]|1[0-2])[-_.]?([0-2]\d|3[01])(?:[-_ T.]*(?:at )?([01]\d|2[0-3])[-_.:]?([0-5]\d)[-_.:]?([0-5]\d)?)?/.exec(n);
+ if(!m)return null;const d=new Date(+m[1],m[2]-1,+m[3],+(m[4]||12),+(m[5]||0),+(m[6]||0));return isNaN(d)||d>Date.now()+864e5?null:{t:+d,exact:!!m[4]};
+}
+async function fileDates(items,trusted){
+ const now=Date.now();let needExif=[];
+ for(const it of items){const lm=it.f.lastModified||0;const fresh=!trusted&&(!lm||Math.abs(now-lm)<10*60e3);
+  if(!fresh){it.t=lm;it.ts='file';continue}
+  const nd=nameDate(it.f.name);if(nd){it.t=nd.t;it.ts=nd.exact?'name':'nameday';continue}
+  it.t=lm;it.ts='pick';if(it.d.kind==='image'&&/JPEG|HEIC|TIFF|PNG|WebP/.test(it.d.label))needExif.push(it)}
+ if(needExif.length){try{await need('exif');for(let i=0;i<needExif.length;i++){const it=needExif[i];try{const x=await exifr.parse(it.f,{pick:['DateTimeOriginal','CreateDate','ModifyDate']});const d=x&&(x.DateTimeOriginal||x.CreateDate||x.ModifyDate);if(d&&!isNaN(+new Date(d))){it.t=+new Date(d);it.ts='exif'}}catch(e){}if(i%20===0)$('#sSub').textContent=`קורא תאריכי צילום ${i+1} מתוך ${needExif.length}…`}}catch(e){}}
+}
+const HM=t=>new Date(t).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
+function dayKey(t){const d=new Date(t);return d.getFullYear()*1e4+(d.getMonth()+1)*100+d.getDate()}
+function whenText(it){
+ if(it.ts==='pick')return'תאריך לא ידוע';const t=it.t,d=new Date(t),today=dayKey(Date.now()),k=dayKey(t),yest=dayKey(Date.now()-864e5);
+ const time=it.ts==='nameday'?'':' '+HM(t);
+ return (k===today?'היום':k===yest?'אתמול':d.toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'numeric'}))+time+(it.ts==='exif'?' (צולם)':'');
+}
+function timeBucket(it,by){
+ if(it.ts==='pick')return{k:'~',l:'תאריך לא ידוע',o:-1};
+ const d=new Date(it.t),y=d.getFullYear(),m=d.getMonth(),k=dayKey(it.t),today=dayKey(Date.now()),yest=dayKey(Date.now()-864e5);
+ if(by==='year')return{k:'y'+y,l:String(y),o:y};
+ if(by==='month')return{k:'m'+y+m,l:d.toLocaleDateString('he-IL',{month:'long',year:'numeric'}),o:y*100+m};
+ const dayL=k===today?'היום':k===yest?'אתמול':d.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long',year:y===new Date().getFullYear()?undefined:'numeric'});
+ if(by==='hour'){const hh=d.getHours();return{k:'h'+k+'_'+hh,l:`${dayL} · ${String(hh).padStart(2,'0')}:00–${String(hh+1).padStart(2,'0')}:00`,o:k*100+hh}}
+ return{k:'d'+k,l:dayL,o:k};
+}
+const VIEW=Object.assign({sort:'new',group:'type',grid:false},lsGet('mft.view',{}));
 function dupGroups(){
  const by={};sortItems.forEach(it=>{it.dup=null;it.dg=null;if(it.hk)(by[it.hk]=by[it.hk]||[]).push(it)});
  const gs=Object.values(by).filter(g=>g.length>1);
@@ -1097,9 +1143,16 @@ function renderSort(){
   n.textContent=it.f.name;p.className='p';p.textContent=it.path.includes('/')?it.path.replace(/[^/]+$/,''):'';w.append(n);
   if(it.sg!=null){const bd=document.createElement('span');bd.className='dupb sim';bd.style.borderColor=bd.style.color=DUPC[(it.sg+5)%DUPC.length];bd.textContent=(it.sk?'הכי איכותית':'עותק חלש')+' · דומה #'+(it.sg+1);bd.title='נראית כמו: '+ss[it.sg].filter(x=>x!==it).map(x=>x.path).join(', ');w.append(bd)}
   if(it.dg!=null){const bd=document.createElement('span');bd.className='dupb';bd.style.background=DUPC[it.dg%DUPC.length];bd.textContent=(it.dup?'כפילות':'מקור')+' · זהה #'+(it.dg+1);bd.title='זהה לגמרי ל: '+gs[it.dg].filter(x=>x!==it).map(x=>x.path).join(', ');w.append(bd)}
-  w.append(p);s.textContent=it.d.label+' · '+size(it.f.size);b.append(w,s);
+  const wd=document.createElement('small');wd.className='when';wd.textContent=whenText(it);w.append(wd,p);s.textContent=it.d.label+' · '+size(it.f.size);b.append(w,s);
   b.onclick=()=>{SB={li,it};try{history.pushState({mft:'file'},'')}catch(e){}$('#out').classList.remove('hide');open(it.f instanceof File?it.f:new File([it.f],it.f.name))};li.append(cb,b);return li};
- const listFor=arr=>{const ul=document.createElement('ul');ul.className='list';arr.slice(0,1500).forEach(it=>ul.append(row(it)));return ul};
+ const sorted=arr=>{const a=[...arr],S=VIEW.sort;a.sort(S==='old'?(x,y)=>x.t-y.t:S==='name'?(x,y)=>x.f.name.localeCompare(y.f.name,'he',{numeric:true}):S==='size'?(x,y)=>y.f.size-x.f.size:(x,y)=>y.t-x.t);return a};
+ const tile=it=>{const li=document.createElement('li');li.className='tile srow';const cb=document.createElement('input');cb.type='checkbox';cb.className='scb';cb.checked=sortSel.has(it);cb.setAttribute('aria-label','סמן '+it.f.name);cb.onchange=()=>{cb.checked?sortSel.add(it):sortSel.delete(it);syncSel()};it._cbs.push(cb);
+  const b=document.createElement('button');b.title=it.f.name;
+  if(it.d.kind==='image'){const im=new Image();im.loading='lazy';im.decoding='async';im.alt=it.f.name;im.src=it._u||(it._u=URL.createObjectURL(it.f));b.append(im)}else{const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',COL[it.d.kind]||'#444');bd.textContent=it.d.label.slice(0,5);b.append(bd)}
+  const cap=document.createElement('small');cap.textContent=whenText(it);b.append(cap);
+  if(it.dg!=null||it.sg!=null){const m=document.createElement('i');m.className='tmark';m.style.background=it.dg!=null?DUPC[it.dg%DUPC.length]:DUPC[(it.sg+5)%DUPC.length];m.title=it.dg!=null?'זהה #'+(it.dg+1):'דומה #'+(it.sg+1);b.append(m)}
+  b.onclick=()=>{SB={li,it};try{history.pushState({mft:'file'},'')}catch(e){}$('#out').classList.remove('hide');open(it.f instanceof File?it.f:new File([it.f],it.f.name))};li.append(b,cb);return li};
+ const listFor=(arr,keep)=>{const ul=document.createElement('ul');const list=keep?arr:sorted(arr);if(VIEW.grid&&!keep){ul.className='grid';list.slice(0,1500).forEach(it=>ul.append(tile(it)))}else{ul.className='list';list.slice(0,1500).forEach(it=>ul.append(row(it)))}return ul};
  items.forEach(it=>it._cbs=[]);
  {const card=document.createElement('div');card.className='dupsum';
   const simW=simX.reduce((a,x)=>a+x.f.size,0);
@@ -1107,11 +1160,16 @@ function renderSort(){
   G.append(card)}
  if(ss.length){const det=document.createElement('details');det.className='grp';det.open=true;
   det.innerHTML=`<summary><span class="bd" style="--c:#7c3aed">${ss.length}</span><span>תמונות שנראות אותו דבר – ${ss.length} קבוצות</span></summary><p class="note" style="margin:4px 0 8px">אותה תמונה, אבל בגודל או באיכות אחרים – למשל תמונה שהגיעה כמה פעמים בוואטסאפ. "הכי איכותית" – זו כדאי להשאיר. כדאי להציץ לפני מחיקה.</p>`;
-  ss.forEach((g,i)=>{const box=document.createElement('div');box.className='dupg';box.style.borderColor=DUPC[(i+5)%DUPC.length];box.style.borderInlineStartStyle='dashed';const hh=document.createElement('b');hh.textContent=`דומה #${i+1} · ${g.length} תמונות`;hh.style.color=DUPC[(i+5)%DUPC.length];const strip=document.createElement('div');strip.className='thumbs';g.slice(0,6).forEach(it=>{const im=new Image();im.loading='lazy';im.alt=it.f.name;im.src=URL.createObjectURL(it.f);strip.append(im)});box.append(hh,strip,listFor(g));det.append(box)});G.append(det)}
+  ss.forEach((g,i)=>{const box=document.createElement('div');box.className='dupg';box.style.borderColor=DUPC[(i+5)%DUPC.length];box.style.borderInlineStartStyle='dashed';const hh=document.createElement('b');hh.textContent=`דומה #${i+1} · ${g.length} תמונות`;hh.style.color=DUPC[(i+5)%DUPC.length];const strip=document.createElement('div');strip.className='thumbs';g.slice(0,6).forEach(it=>{const im=new Image();im.loading='lazy';im.alt=it.f.name;im.src=URL.createObjectURL(it.f);strip.append(im)});box.append(hh,strip,listFor(g,true));det.append(box)});G.append(det)}
  if(gs.length){const det=document.createElement('details');det.className='grp';det.open=true;
   det.innerHTML=`<summary><span class="bd" style="--c:#e11d48">${gs.length}</span><span>קבצים זהים – ${gs.length} קבוצות, ${dups.length} עותקים מיותרים</span></summary><p class="note" style="margin:4px 0 8px">כל צבע ומספר = קבוצה של קבצים זהים לגמרי (אותו תוכן בדיוק, גם אם השם שונה). "מקור" הוא הישן מביניהם, "כפילות" – העותקים.</p>`;
-  gs.forEach((g,i)=>{const box=document.createElement('div');box.className='dupg';box.style.borderColor=DUPC[i%DUPC.length];const h=document.createElement('b');h.textContent=`זהה #${i+1} · ${g.length} עותקים · ${size(g[0].f.size)} כל אחד`;h.style.color=DUPC[i%DUPC.length];box.append(h,listFor(g));det.append(box)});G.append(det)}
- order.forEach(c=>{const det=document.createElement('details');det.className='grp';const sm=document.createElement('summary');const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',colOf(c));bd.textContent=groups[c].length;const t=document.createElement('span');t.textContent=c;sm.append(bd,t);det.append(sm,listFor(groups[c]));G.append(det)});
+  gs.forEach((g,i)=>{const box=document.createElement('div');box.className='dupg';box.style.borderColor=DUPC[i%DUPC.length];const h=document.createElement('b');h.textContent=`זהה #${i+1} · ${g.length} עותקים · ${size(g[0].f.size)} כל אחד`;h.style.color=DUPC[i%DUPC.length];box.append(h,listFor(g,true));det.append(box)});G.append(det)}
+ G.append(viewBar());
+ if(VIEW.group!=='type'){const bk={};items.forEach(it=>{const b=timeBucket(it,VIEW.group);(bk[b.k]=bk[b.k]||{b,a:[]}).a.push(it)});
+  const ks=Object.values(bk).sort((x,y)=>VIEW.sort==='old'?x.b.o-y.b.o:y.b.o-x.b.o);
+  ks.forEach((g,i)=>{const det=document.createElement('details');det.className='grp';det.open=i<2;const sm=document.createElement('summary');const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',i===0?'#1f4fff':'#555');bd.textContent=g.a.length;const t=document.createElement('span');t.textContent=g.b.l;const sz=document.createElement('small');sz.style.cssText='color:var(--mut);margin-inline-start:auto';sz.textContent=size(g.a.reduce((s,x)=>s+x.f.size,0));sm.append(bd,t,sz);det.append(sm,listFor(g.a));G.append(det)});
+  const unk=items.filter(x=>x.ts==='pick').length;if(unk){const n=document.createElement('p');n.className='note';n.textContent=`ל-${unk} קבצים הטלפון לא מסר תאריך מקורי (קורה עם קבצים שנבחרים מהגלריה באייפון). מפתח השתמש בתאריך הצילום או בתאריך שבשם הקובץ כשהיה אפשר.`;G.append(n)}
+ }else order.forEach(c=>{const det=document.createElement('details');det.className='grp';const sm=document.createElement('summary');const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',colOf(c));bd.textContent=groups[c].length;const t=document.createElement('span');t.textContent=c;sm.append(bd,t);det.append(sm,listFor(groups[c]));G.append(det)});
  const zb=mkBtn('הורד הכל מסודר בתיקיות (ZIP)',()=>makeZip(zb,false),true);
  const back=mkBtn('מיין משהו אחר',()=>$('#pickMany2').click());
  $('#sActs').replaceChildren(zb,back);
@@ -1123,6 +1181,13 @@ function goBackToSort(fromPop){
  const li=SB.li;if(li&&li.isConnected){const d=li.closest('details');if(d)d.open=true;li.scrollIntoView({block:'center'});li.classList.remove('flash');void li.offsetWidth;li.classList.add('flash')}else $('#sorter').scrollIntoView();
 }
 addEventListener('popstate',()=>{if(SB&&!$('#out').classList.contains('hide'))goBackToSort(true)});
+function viewBar(){
+ const bar=document.createElement('div');bar.className='vbar';
+ const sel=(label,key,opts)=>{const l=document.createElement('label');l.textContent=label;const s=document.createElement('select');opts.forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;s.append(o)});s.value=VIEW[key];s.onchange=()=>{VIEW[key]=s.value;lsSet('mft.view',VIEW);renderSort()};l.append(s);return l};
+ bar.append(sel('סדר','sort',[['new','חדש קודם'],['old','ישן קודם'],['name','לפי שם'],['size','גדול קודם']]),sel('קבץ','group',[['type','לפי סוג'],['day','לפי יום'],['hour','לפי שעה'],['month','לפי חודש'],['year','לפי שנה']]));
+ const g=document.createElement('button');g.type='button';g.className='vgrid';g.setAttribute('aria-pressed',VIEW.grid);g.textContent=VIEW.grid?'תצוגת רשימה':'תצוגת תמונות';g.onclick=()=>{VIEW.grid=!VIEW.grid;lsSet('mft.view',VIEW);renderSort()};bar.append(g);
+ return bar;
+}
 function syncSel(){
  sortItems.forEach(it=>(it._cbs||[]).forEach(cb=>cb.checked=sortSel.has(it)));
  const S=$('#sSel'),n=sortSel.size,sz=[...sortSel].reduce((a,x)=>a+x.f.size,0),hasDup=sortItems.some(x=>x.dup);S.replaceChildren();
@@ -1202,7 +1267,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-08.8';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-08.9';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='computer';
