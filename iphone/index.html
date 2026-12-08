@@ -35,7 +35,8 @@ pre,.scroll{overflow-x:auto}code,pre{font:13.5px/1.5 ui-monospace,Menlo,monospac
 .hide{display:none!important}
 .pdfbar{display:grid;gap:6px;margin-bottom:12px}.pdfbar .btn{width:100%;min-height:50px;text-decoration:none}
 .pdfnative{width:100%;height:80vh;border:0;border-radius:10px;background:#fff}
-.pdfbar .warn,.pdfbar .note,.pdfbar .okbox{margin:0;display:block}
+.pdfbar .warn,.pdfbar .note,.pdfbar .linkbtn{background:none;border:0;color:var(--acc);text-decoration:underline;cursor:pointer;font-size:14px;padding:4px 0;justify-self:start}
+.okbox{margin:0;display:block}
 .okbox{border-radius:14px;padding:12px 14px;background:color-mix(in srgb,#2fbf62 12%,transparent);border:1.5px solid color-mix(in srgb,#2fbf62 50%,transparent);font-size:15px}.okbox strong{color:#1f9d55}
 #ptitle{display:none}
 @media print{
@@ -602,13 +603,19 @@ V.audio=async f=>{
 V.pdf=async f=>{
  view.innerHTML='<div class="loading">טוען PDF…</div>';await need('pdf');pdfjsLib.GlobalWorkerOptions.workerSrc=LIBS.pdf[0];
  const PJ='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
- const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()),cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/',useSystemFonts:true,isEvalSupported:false,fontExtraProperties:true}).promise;
+ const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()),cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/',useSystemFonts:false,isEvalSupported:false,fontExtraProperties:true}).promise;
  addTech([['עמודים',doc.numPages]]);
- // 1. does this PDF use fonts that are not inside it (typical for bank / health-fund / pension documents)?
- let broken=false;try{const p1=await doc.getPage(1),ol=await p1.getOperatorList(),tc=await p1.getTextContent();let miss=false;
-  for(let i=0;i<ol.fnArray.length;i++)if(ol.fnArray[i]===pdfjsLib.OPS.setFont){try{const fo=p1.commonObjs.get(ol.argsArray[i][0]);if(fo&&fo.missingFile)miss=true}catch(e){}}
-  broken=miss&&tc.items.some(x=>/[֐-׿؀-ۿ]/.test(x.str))}catch(e){}
- let FIX=broken;
+ // 1. per page: is Hebrew text drawn with a font that is not really inside the PDF, or stored in an old encoding?
+ const HEB=/[֐-׿יִ-ﭏ]/,MOJI=/[à-ú]{2,}/;
+ const vis2log=s=>{const r=[...s].reverse().join('');return r.replace(/[0-9A-Za-z.,:\/\-+%₪$()]+/g,m=>[...m].reverse().join(''))};
+ const fixStr=(it)=>{let s=it.str;if(MOJI.test(s)&&!HEB.test(s)){s=s.replace(/[à-ú]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xe0+0x5d0));return{s:vis2log(s),rtl:true}}return{s,rtl:it.dir==='rtl'||HEB.test(s)}};
+ const pageInfo=new Map();
+ const analyze=async p=>{if(pageInfo.has(p.pageNumber))return pageInfo.get(p.pageNumber);let r={bad:false,tc:null};
+  try{const ol=await p.getOperatorList(),tc=await p.getTextContent();r.tc=tc;const badFont=new Set();
+   for(let i=0;i<ol.fnArray.length;i++)if(ol.fnArray[i]===pdfjsLib.OPS.setFont){const id=ol.argsArray[i][0];try{const fo=p.commonObjs.get(id);if(fo&&(fo.missingFile||!fo.data))badFont.add(id)}catch(e){badFont.add(id)}}
+   r.bad=tc.items.some(it=>(HEB.test(it.str)&&badFont.has(it.fontName))||MOJI.test(it.str))}catch(e){}
+  pageInfo.set(p.pageNumber,r);return r};
+ let anyFixed=false,MODE='auto';
  const more=document.createElement('button');more.className='btn';
  const box=document.createElement('div');box.className='pages';
  const top=document.createElement('div');top.className='pdfbar';
@@ -618,32 +625,32 @@ V.pdf=async f=>{
  nat.textContent=IOS?'פתח במציג של האייפון':and?'פתח באפליקציית PDF':'פתח במציג של הדפדפן';
  if(and){nat.onclick=async e=>{const file=new File([f],f.name||'file.pdf',{type:'application/pdf'});if(navigator.canShare?.({files:[file]})){e.preventDefault();try{await navigator.share({files:[file]})}catch(x){}}}}
  else if(!IOS&&!inClaude()){nat.onclick=e=>{e.preventDefault();const fr=document.createElement('iframe');fr.src=url;fr.className='pdfnative';fr.title=f.name;box.replaceWith(fr);more.remove()}}
- const tog=document.createElement('button');tog.type='button';tog.className='btn pri';
- const hint=document.createElement('p');
- const paintBar=()=>{tog.textContent=FIX?'הצג כמו במקור':'תקן את הכתב העברי';
-  if(broken&&FIX){hint.className='okbox';hint.innerHTML='<strong>✓ מפתח תיקן את הכתב העברי במסמך הזה.</strong> המסמך נוצר עם גופן שלא שמור בתוכו, ולכן בכל מציג אחר – גם באייפון – האותיות יוצאות שבורות. מפתח קרא את הטקסט האמיתי וכתב אותו מחדש בגופן עברי תקין, באותו מקום.'}
-  else if(broken){hint.className='warn';hint.innerHTML='<strong>זה המסמך כמו שהוא במקור</strong> – עם האותיות השבורות.'}
-  else{hint.className='note';hint.textContent='אם הכתב נראה שבור – לחץ "תקן את הכתב העברי".'}};
- tog.onclick=async()=>{FIX=!FIX;paintBar();const n=next-1;box.replaceChildren();next=1;await draw(Math.max(n,1))};
- paintBar();top.append(tog,hint,nat);view.replaceChildren(top,box);
- if(broken)setLock('ok','✓ נפתח – הכתב העברי תוקן');
+ const tog=document.createElement('button');tog.type='button';tog.className='linkbtn hide';
+ const hint=document.createElement('p');hint.className='okbox hide';
+ const paintBar=()=>{if(!anyFixed){hint.classList.add('hide');tog.classList.add('hide');return}
+  hint.classList.remove('hide');tog.classList.remove('hide');
+  if(MODE==='auto'){hint.className='okbox';hint.innerHTML='<strong>✓ הכתב העברי תוקן אוטומטית.</strong> המסמך נוצר עם גופן שלא שמור בתוכו, ולכן בכל מציג אחר האותיות יוצאות שבורות. מפתח כתב את הטקסט מחדש בגופן עברי תקין.';tog.textContent='הצג כמו במקור'}
+  else{hint.className='warn';hint.innerHTML='<strong>זה המסמך כמו שהוא במקור</strong> – עם האותיות השבורות.';tog.textContent='חזור לתצוגה המתוקנת'}};
+ tog.onclick=async()=>{MODE=MODE==='auto'?'orig':'auto';paintBar();const n=next-1;box.replaceChildren();next=1;await draw(Math.max(n,1))};
+ top.append(hint,tog,nat);view.replaceChildren(top,box);
  // 2. redraw the text with a real Hebrew font, in the same place and width
- const fixText=async(p,c,vp)=>{const tc=await p.getTextContent(),x=c.getContext('2d');
+ const fixText=async(p,c,vp,tc0)=>{const tc=tc0||await p.getTextContent(),x=c.getContext('2d');
   for(const it of tc.items){if(!it.str||!it.str.trim())continue;
    const t=pdfjsLib.Util.transform(vp.transform,it.transform),fh=Math.hypot(t[2],t[3]);if(fh<3||Math.abs(t[1])>fh*.05)continue;
    const w=it.width*vp.scale,left=t[4],base=t[5];if(!(w>0))continue;
    let nm='';try{nm=p.commonObjs.get(it.fontName)?.name||''}catch(e){}
    const bold=/bold|black|heavy|demi/i.test(nm);
-   x.font=`${bold?700:400} ${fh*.9}px "Arial Hebrew", Arial, Rubik, "Noto Sans Hebrew", sans-serif`;x.fillStyle='#111';x.direction=it.dir==='rtl'?'rtl':'ltr';x.textAlign='left';x.textBaseline='alphabetic';
-   const m=x.measureText(it.str).width||1;x.save();x.translate(left,base);x.scale(Math.min(1.5,Math.max(.6,w/m)),1);x.fillText(it.str,0,0);x.restore()}};
+   const fs=fixStr(it);x.font=`${bold?700:400} ${fh*.9}px "Arial Hebrew", Arial, Rubik, "Noto Sans Hebrew", sans-serif`;x.fillStyle='#111';x.direction=fs.rtl?'rtl':'ltr';x.textAlign='left';x.textBaseline='alphabetic';
+   const m=x.measureText(fs.s).width||1;x.save();x.translate(left,base);x.scale(Math.min(1.5,Math.max(.6,w/m)),1);x.fillText(fs.s,0,0);x.restore()}};
  let next=1;
  const draw=async k=>{for(let i=0;i<k&&next<=doc.numPages;i++,next++){const p=await doc.getPage(next),w=box.clientWidth||600,vp0=p.getViewport({scale:1}),sc=Math.min(4,Math.max(2,w/vp0.width*(devicePixelRatio||1)*1.5)),vp=p.getViewport({scale:sc}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.append(c);const cx=c.getContext('2d');
-   if(FIX){cx.fillText=()=>{};cx.strokeText=()=>{}}/* fix mode: draw everything except the broken letters */
+   const info=await analyze(p),FIX=MODE==='auto'&&info.bad;if(info.bad&&!anyFixed){anyFixed=true;paintBar();setLock('ok','✓ נפתח – הכתב העברי תוקן')}
+   if(FIX){cx.fillText=()=>{};cx.strokeText=()=>{}}/* fixed pages: draw everything except the broken letters */
    try{await p.render({canvasContext:cx,viewport:vp}).promise}finally{delete cx.fillText;delete cx.strokeText}
-   if(FIX)try{await fixText(p,c,vp)}catch(e){}}
+   if(FIX)try{await fixText(p,c,vp,info.tc)}catch(e){}}
   more.textContent=`עוד עמודים (${doc.numPages-next+1} נותרו)`;if(next<=doc.numPages)view.append(more);else more.remove()};
  more.onclick=()=>draw(6);state.pdfAll=async()=>{while(next<=doc.numPages)await draw(8)};await draw(4);
- let t='';for(let i=1;i<=Math.min(doc.numPages,25)&&t.length<30000;i++){const c=await (await doc.getPage(i)).getTextContent();t+=c.items.map(x=>x.str).join(' ')+'\n\n'}
+ let t='';for(let i=1;i<=Math.min(doc.numPages,25)&&t.length<30000;i++){const c=await (await doc.getPage(i)).getTextContent();t+=c.items.map(x=>fixStr(x).s).join(' ')+'\n\n'}
  state.text=t;if(t.trim())conv('חלץ את הטקסט (TXT)',async()=>[base(f.name)+'.txt',t]);else addTech([['טקסט','PDF סרוק – אין שכבת טקסט']]);
 };
 V.docx=async f=>{
@@ -1347,7 +1354,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-08.15';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-08.16';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='iphone';
