@@ -31,6 +31,26 @@ button,input,select{font:inherit;color:inherit}
 pre,.scroll{overflow-x:auto}code,pre{font:13.5px/1.5 ui-monospace,Menlo,monospace}
 .note{color:var(--mut);font-size:14px;margin:8px 0}
 .hide{display:none!important}
+#ptitle{display:none}
+@media print{
+ @page{margin:12mm}
+ body{background:#fff!important;color:#000!important}
+ body>*:not(#out){display:none!important}
+ #out{display:block!important;padding:0!important;max-width:none!important}
+ #out>*:not(#view):not(#ptitle){display:none!important}
+ #ptitle:empty{display:none!important}
+ #ptitle{display:block;font:600 13px Rubik,sans-serif;margin:0 0 8px;color:#444}
+ #view{border:0!important;padding:0!important;background:#fff!important;overflow:visible!important}
+ #view .acts,#view .tabs,#view>.btn,#view .note,#view>button{display:none!important}
+ #view .pic{max-height:none!important;max-width:100%!important;background:none!important}
+ .pages canvas{box-shadow:none!important;border-radius:0!important;margin:0 auto!important;width:auto!important;height:auto!important;max-width:100%!important;max-height:248mm!important;break-after:page;page-break-after:always}
+ #view .pic{max-height:255mm!important;width:auto!important;margin:0 auto}
+ .pages canvas:last-child{break-after:auto;page-break-after:auto}
+ .txt{max-height:none!important;overflow:visible!important;white-space:pre-wrap!important;overflow-wrap:anywhere;font-size:11px}
+ .sheet{max-height:none!important;overflow:visible!important}.sheet table{font-size:10px}
+ .card,.slide{break-inside:avoid}
+ .list button{min-height:0}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -151,6 +171,7 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
  <div class="head"><div class="bd" id="bd"></div><div><h2><bdi id="fname"></bdi></h2><p id="fsub"></p></div></div>
  <div id="warns"></div>
  <div class="acts" id="acts"></div>
+ <p id="ptitle"></p>
  <div id="view"></div>
 </main>
 
@@ -273,6 +294,23 @@ function askName(name,secret){return new Promise(done=>{
  $('#svx').onclick=()=>close(null);lk.onchange;bg.onclick=e=>{if(e.target===bg)close(null)};
  $('#svf').onsubmit=e=>{e.preventDefault();if(lk.checked&&pw.value.length<4){toast('הסיסמה צריכה להיות לפחות 4 תווים');pw.focus();return}const tag=cleanName(t.value);lsSet('mft.lastTag',tag);lsSet('mft.date',dt.checked);if(tag&&!TAGS0.includes(tag))lsSet('mft.tags',[tag,...lsGet('mft.tags',[]).filter(x=>x!==tag)].slice(0,8));close({name:full(),lock:lk.checked?{pw:pw.value,aes:kind==='aes'}:null})};
 })}
+const inClaude=()=>!!DL&&!/github\.io$/.test(location.hostname)&&location.protocol!=='file:';
+async function printNow(btn){
+ if(inClaude()){printHelp();return}
+ btn.disabled=true;const old=btn.textContent;
+ try{if(state.pdfAll){btn.textContent='מכין את כל העמודים…';await state.pdfAll()}
+  $('#ptitle').textContent=state.pdfAll?'':(state.file?.name||'')+' · '+new Date().toLocaleDateString('he-IL');
+  await new Promise(r=>setTimeout(r,120));window.print()}
+ catch(e){toast('ההדפסה לא הצליחה')}
+ btn.textContent=old;btn.disabled=false;
+}
+function printHelp(){
+ const bg=$('#rdybg');$('#rdyh').textContent='הדפסה';$('#rdyn').textContent='בתוך אפליקציית Claude אי אפשר להדפיס ישירות.';$('#rdys').textContent='';
+ $('#rdymsg').innerHTML='שתי דרכים פשוטות:<br>1. לחץ "שמור / הדפס" – בתפריט שנפתח בחר <b>"הדפס"</b>.<br>2. או פתח את מפתח דרך הקישור <span dir="ltr">hurihaba-beep.github.io/mafteach</span> – שם כפתור "הדפס" מדפיס ישר.';
+ const go=$('#rdygo');go.disabled=false;go.textContent='שמור / הדפס';$('#rdylink').parentElement.classList.add('hide');
+ go.onclick=()=>{bg.classList.add('hide');$('#rdyh').textContent='הקובץ מוכן';const f=state.file;saveFile(f.name,f,null)};
+ $('#rdyx').onclick=()=>{bg.classList.add('hide');$('#rdyh').textContent='הקובץ מוכן'};bg.classList.remove('hide');
+}
 async function saveFile(name,data,secret){
  if(secret===undefined)secret=state.pw||null;
  const r=await askName(name,secret);if(!r)return;name=r.name;
@@ -364,7 +402,7 @@ const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(
 const state={pw:null,file:null,d:null,text:'',img:null,conv:[],stack:[]};
 async function open(file,parentStack=[]){
  {const par=parentStack[parentStack.length-1];const s=SECRET.get(file)??(par?SECRET.get(par):undefined);if(s)SECRET.set(file,s);state.pw=s||null}
- state.file=file;state.text='';state.img=null;state.conv=[];state.zip=null;state.enc='';state.stack=[...parentStack,file];
+ state.pdfAll=null;state.file=file;state.text='';state.img=null;state.conv=[];state.zip=null;state.enc='';state.stack=[...parentStack,file];
  const slot=$('#slot');slot.classList.remove('turn');void slot.offsetWidth;slot.classList.add('turn');
  $('#out').classList.remove('hide');$('#techSec').classList.remove('hide');if(AI)$('#aiSec').classList.remove('hide');
  $('#ans').textContent='';view.innerHTML='<div class="loading">מזהה את הקובץ…</div>';$('#warns').innerHTML='';$('#acts').innerHTML='';
@@ -462,7 +500,7 @@ V.pdf=async f=>{
  let next=1;const more=document.createElement('button');more.className='btn';
  const draw=async k=>{for(let i=0;i<k&&next<=doc.numPages;i++,next++){const p=await doc.getPage(next),w=box.clientWidth||600,vp0=p.getViewport({scale:1}),sc=Math.min(2.5,w/vp0.width*(devicePixelRatio||1)),vp=p.getViewport({scale:sc}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.append(c);await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}
   more.textContent=`עוד עמודים (${doc.numPages-next+1} נותרו)`;if(next<=doc.numPages)view.append(more);else more.remove()};
- more.onclick=()=>draw(6);await draw(4);
+ more.onclick=()=>draw(6);state.pdfAll=async()=>{while(next<=doc.numPages)await draw(8)};await draw(4);
  let t='';for(let i=1;i<=Math.min(doc.numPages,25)&&t.length<30000;i++){const c=await (await doc.getPage(i)).getTextContent();t+=c.items.map(x=>x.str).join(' ')+'\n\n'}
  state.text=t;if(t.trim())conv('חלץ את הטקסט (TXT)',async()=>[base(f.name)+'.txt',t]);else addTech([['טקסט','PDF סרוק – אין שכבת טקסט']]);
 };
@@ -634,6 +672,7 @@ V.eml=async f=>{
 /* ---------- actions row (save / convert) ---------- */
 function actions(){
  const a=$('#acts');a.innerHTML='';const f=state.file,e=extOf(f.name);
+ if(!['video','audio','bin','gzip'].includes(state.d?.kind)&&!(state.d?.kind==='zip'&&state.d?.locked)){const p=document.createElement('button');p.className='btn pri';p.textContent='הדפס';p.onclick=()=>printNow(p);a.append(p)}
  state.conv.forEach(c=>{const b=document.createElement('button');b.className='btn';b.textContent=c.l;b.onclick=async()=>{b.disabled=true;try{const[n,data]=await c.f();await saveFile(n,data)}catch(err){toast('ההמרה לא הצליחה')}b.disabled=false};a.append(b)});
  if(!DL||OKEXT.includes(e)){const b=document.createElement('button');b.className='btn';b.textContent=state.stack.length>1?'שמור את הקובץ הזה':'שמור עותק בשם אחר';b.onclick=()=>saveFile(f.name,f);a.append(b)}
  const o=document.createElement('button');o.className='btn pri';o.textContent='פתח קובץ אחר';o.onclick=()=>$('#pick').click();a.append(o);
@@ -740,7 +779,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-07.8';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-08.1';$('#ghv').textContent='גרסה '+APPV;
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='android';
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
