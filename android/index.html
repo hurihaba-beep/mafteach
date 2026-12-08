@@ -1258,10 +1258,11 @@ function watchPick(input){
  setTimeout(()=>{addEventListener('focus',back);document.addEventListener('visibilitychange',back)},400);
 }
 if(IOS){const lab=$('#pickMany').closest('label');$('#pickMany').style.pointerEvents='none';$('#pickMany').tabIndex=-1;lab.setAttribute('role','button');lab.tabIndex=0;
- const ask=e=>{if(e.target===$('#pickMany'))return;e.preventDefault();choiceDlg('מיון תיקייה שלמה באייפון','באייפון בחירת תיקייה לא תמיד עובדת. בחר דרך:',[
-  {label:'בחר את קובץ ה-ZIP של התיקייה',hint:'הכי בטוח. קודם, באפליקציית "קבצים": לחיצה ארוכה על התיקייה ← "דחוס"',main:true,fn:()=>$('#pickMany2').click()},
-  {label:'בחר כמה קבצים מתוך התיקייה',hint:'בתוך התיקייה לחץ "בחר" למעלה, סמן קבצים ← "פתיחה"',fn:()=>$('#pickMany2').click()},
-  {label:'נסה לבחור תיקייה',hint:'עובד רק ב-iOS 18.4 ומעלה, ורק כשהקבצים כבר הורדו מ-iCloud',fn:()=>{watchPick($('#pickMany'));$('#pickMany').click()}}])};
+ const iv=/OS (\d+)_(\d+)/.exec(navigator.userAgent),newIOS=iv&&(+iv[1]>18||(+iv[1]===18&&+iv[2]>=4));
+ const optFolder={label:'בחר תיקייה',hint:'נכנסים לתיקייה ולוחצים "פתיחה". הקבצים צריכים להיות בטלפון – בלי סמל ענן ☁ לידם',main:!!newIOS,fn:()=>{watchPick($('#pickMany'));$('#pickMany').click()}};
+ const optZip={label:'בחר את קובץ ה-ZIP של התיקייה',hint:'עובד תמיד. קודם, באפליקציית "קבצים": לחיצה ארוכה על התיקייה ← "דחוס"',main:!newIOS,fn:()=>$('#pickMany2').click()};
+ const optMany={label:'בחר כמה קבצים מתוך התיקייה',hint:'בתוך התיקייה לחץ "בחר" למעלה, סמן קבצים ← "פתיחה"',fn:()=>$('#pickMany2').click()};
+ const ask=e=>{if(e.target===$('#pickMany'))return;e.preventDefault();choiceDlg('מיון תיקייה שלמה באייפון',newIOS?'אם ליד הקבצים בתיקייה יש סמל ענן – קודם הורד אותם לטלפון, אחרת האייפון לא מעביר אותם.':'בגרסת ה-iOS שלך בחירת תיקייה שלמה לא נתמכת עדיין. אפשר לעדכן ל-iOS 18.4 ומעלה, או להשתמש ב-ZIP:',newIOS?[optFolder,optZip,optMany]:[optZip,optMany,Object.assign(optFolder,{label:'נסה לבחור תיקייה בכל זאת'})])};
  lab.addEventListener('click',ask);lab.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')ask(e)})}
 async function pickedForSort(fs,isDir){
  const title=fs[0]?.webkitRelativePath?fs[0].webkitRelativePath.split('/')[0]:'';
@@ -1312,7 +1313,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-08.11';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-08.12';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='android';
