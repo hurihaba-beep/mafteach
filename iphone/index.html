@@ -133,8 +133,10 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 #out{padding:22px 0 10px}
 .crumbs{display:flex;flex-wrap:wrap;gap:6px;font-size:14px;margin-bottom:10px;color:var(--mut)}
 .crumbs button{background:none;border:0;color:var(--acc);padding:6px 0;cursor:pointer;text-decoration:underline}
-.head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:14px}
+.head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:14px}
 .bd{width:58px;height:58px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;background:var(--c,#444);letter-spacing:.02em;direction:ltr}
+#hlock{display:grid;justify-items:center;gap:2px;color:var(--mut);font-size:12px;font-weight:600;min-width:56px;transition:color .4s}
+#hlock.ok{color:#1f9d55}#hlock.lockd{color:var(--warn)}#hlock.pulse svg{animation:pl .55s 2}
 .head h2{margin:0;font-size:19px;line-height:1.25;overflow-wrap:anywhere}
 .head p{margin:2px 0 0;color:var(--mut);font-size:14px}
 .warn{margin-top:10px;border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--warn) 12%,transparent);border:1.5px solid color-mix(in srgb,var(--warn) 45%,transparent);font-size:15px}
@@ -187,7 +189,7 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 
 <main class="wrap hide" id="out">
  <nav class="crumbs" id="crumbs"></nav>
- <div class="head"><div class="bd" id="bd"></div><div><h2><bdi id="fname"></bdi></h2><p id="fsub"></p></div></div>
+ <div class="head"><div class="bd" id="bd"></div><div><h2><bdi id="fname"></bdi></h2><p id="fsub"></p></div><div id="hlock" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="4" y="10" width="16" height="11" rx="3" fill="currentColor"/></svg><span id="hlockT"></span></div></div>
  <div id="warns"></div>
  <div class="acts" id="acts"></div>
  <p id="ptitle"></p>
@@ -383,7 +385,7 @@ function deliver(name,data){
 }
 
 /* ---------- detection by content (magic bytes) ---------- */
-const COL={mft:'#14532d',image:'#1f4fff',video:'#c0392b',audio:'#8e44ad',pdf:'#d3301f',docx:'#2b579a',xlsx:'#1d7245',pptx:'#c4441d',zip:'#6b5a2e',gzip:'#6b5a2e',epub:'#0f7c6b',odf:'#2a6f97',iwork:'#3a3a3c',font:'#111',text:'#555049',rtf:'#2b579a',ole:'#2b579a',eml:'#0a6fb8',bin:'#3b3b3b'};
+const COL={btw:'#8a5a00',mft:'#14532d',image:'#1f4fff',video:'#c0392b',audio:'#8e44ad',pdf:'#d3301f',docx:'#2b579a',xlsx:'#1d7245',pptx:'#c4441d',zip:'#6b5a2e',gzip:'#6b5a2e',epub:'#0f7c6b',odf:'#2a6f97',iwork:'#3a3a3c',font:'#111',text:'#555049',rtf:'#2b579a',ole:'#2b579a',eml:'#0a6fb8',bin:'#3b3b3b'};
 const K=(kind,label,he)=>({kind,label,he});
 function isText(u){
  if((u[0]===0xff&&u[1]===0xfe)||(u[0]===0xfe&&u[1]===0xff))return true;
@@ -403,6 +405,7 @@ function sniff(u,name){
   if(/^(m4a|m4b|m4p)/.test(b))return K('audio','M4A','שמע M4A');
   if(b.startsWith('3g'))return K('video','3GP','וידאו 3GP');
   return e==='m4a'?K('audio','M4A','שמע M4A'):K('video','MP4','וידאו MP4')}
+ if(A(0,200).includes('Bar Tender Format File')||A(0,200).includes('BarTender Format File'))return K('btw','BTW','תבנית מדבקה של BarTender');
  if(A(0,4)==='MFT1')return K('mft','MFT','קובץ מאובטח של מפתח');
  if(A(0,4)==='%PDF')return K('pdf','PDF','מסמך PDF');
  if(H(0x50,0x4b,3,4)||H(0x50,0x4b,5,6))return K('zip','ZIP','ארכיון ZIP');
@@ -429,7 +432,7 @@ function sniff(u,name){
  if(e==='dmg')return K('bin','DMG','תמונת דיסק של מק');
  return K('bin',e?e.toUpperCase().slice(0,5):'?','קובץ בינארי לא מוכר');
 }
-const EXPECT={MFT:['mft'],PNG:['png'],JPEG:['jpg','jpeg','jfif','jpe'],GIF:['gif'],WebP:['webp'],HEIC:['heic','heif','hif'],AVIF:['avif'],PDF:['pdf','ai'],MP4:['mp4','m4v'],MOV:['mov','qt','mp4'],MP3:['mp3'],EXE:['exe','dll','msi','scr','com'],DOCX:['docx','docm','dotx'],XLSX:['xlsx','xlsm','xltx'],PPTX:['pptx','ppsx','potx'],ZIP:['zip']};
+const EXPECT={BTW:['btw','btt'],MFT:['mft'],PNG:['png'],JPEG:['jpg','jpeg','jfif','jpe'],GIF:['gif'],WebP:['webp'],HEIC:['heic','heif','hif'],AVIF:['avif'],PDF:['pdf','ai'],MP4:['mp4','m4v'],MOV:['mov','qt','mp4'],MP3:['mp3'],EXE:['exe','dll','msi','scr','com'],DOCX:['docx','docm','dotx'],XLSX:['xlsx','xlsm','xltx'],PPTX:['pptx','ppsx','potx'],ZIP:['zip']};
 const BIN={MFT:'קובץ מאובטח של מפתח.',
  '7Z':'ארכיון דחוס בפורמט 7z. אייפון פותח ZIP באופן מובנה, אבל לא 7z – בשביל לחלץ אותו תצטרך אפליקציית חילוץ מה-App Store, או לבקש מהשולח ZIP.',
  RAR:'ארכיון דחוס בפורמט RAR. אפליקציית "קבצים" לא פותחת אותו – נדרשת אפליקציית חילוץ מה-App Store, או לבקש מהשולח ZIP.',
@@ -638,11 +641,54 @@ V.rtf=async f=>{
 };
 V.ole=async(f,d)=>{if(extOf(f.name)==='xls')return V.xlsx(f,d);view.innerHTML='<p class="note">פורמט Office ישן (לפני 2007). מוצג כאן הטקסט שחולץ מהקובץ; לעיצוב המלא – Word / PowerPoint, או אפליקציית Pages שמייבאת אותו.</p>';const u=new Uint8Array(await f.arrayBuffer());const t=extractOle(u);state.text=t;const p=document.createElement('pre');p.className='txt wrapon';p.dir='auto';p.style.textAlign='start';p.textContent=t||'לא נמצא טקסט.';view.append(p);conv('שמור כטקסט (TXT)',async()=>[base(f.name)+'.txt',t])};
 function extractOle(u){let out='',run='';for(let i=0;i+1<u.length;i+=2){const c=u[i]|(u[i+1]<<8);if((c>=32&&c<0x2000)||c===13||c===10){run+=c===13?'\n':String.fromCharCode(c)}else{if(run.length>4&&/[\u0590-\u05FFa-zA-Z]{3}/.test(run))out+=run+'\n';run=''}}return out.slice(0,200000)}
+
+/* images stored inside other files (previews, thumbnails) */
+function findImages(u,max=12){
+ const out=[];
+ for(let i=0;i<u.length-8&&out.length<max;i++){
+  if(u[i]===0x89&&u[i+1]===0x50&&u[i+2]===0x4e&&u[i+3]===0x47&&u[i+4]===0x0d&&u[i+5]===0x0a&&u[i+6]===0x1a&&u[i+7]===0x0a){
+   let p=i+8,ok=false;while(p+12<=u.length){const len=((u[p]<<24)|(u[p+1]<<16)|(u[p+2]<<8)|u[p+3])>>>0;const t=asc(u,p+4,4);if(len>u.length)break;p+=12+len;if(t==='IEND'){ok=true;break}}
+   if(ok){out.push({type:'image/png',data:u.slice(i,p)});i=p-1}
+  }else if(u[i]===0xff&&u[i+1]===0xd8&&u[i+2]===0xff&&(u[i+3]&0xf0)===0xe0){
+   for(let j=i+4;j<u.length-1;j++)if(u[j]===0xff&&u[j+1]===0xd9){if(j-i>800){out.push({type:'image/jpeg',data:u.slice(i,j+2)});i=j+1}break}
+  }
+ }
+ return out;
+}
+function strings16(u,min=3){const r=[];let s='';for(let i=0;i+1<u.length;i+=2){const c=u[i]|(u[i+1]<<8);if((c>=0x20&&c<0x7f)||(c>=0x5d0&&c<=0x5ea)||(c>=0x5b0&&c<=0x5c7)){s+=String.fromCharCode(c)}else{if(s.trim().length>=min&&/[א-תA-Za-z0-9]{2}/.test(s))r.push(s.trim());s=''}if(r.length>3000)break}return r}
+async function showImages(imgs,parent,title){
+ let best=null,bestA=0;const wrap=document.createElement('div');
+ if(title){const h=document.createElement('h3');h.style.cssText='font-size:15px;margin:0 0 8px';h.textContent=title;wrap.append(h)}
+ for(const im of imgs){const b=new Blob([im.data],{type:im.type}),img=await showImg(URL.createObjectURL(b));if(!img)continue;img._blob=b;const a=img.naturalWidth*img.naturalHeight;if(a>bestA){bestA=a;best=img}}
+ if(best){wrap.append(best);parent.append(wrap)}
+ return best;
+}
+V.btw=async f=>{
+ const u=new Uint8Array(await f.slice(0,60e6).arrayBuffer()),head=asc(u,0,1200);
+ const g=re=>(re.exec(head)||[])[1]?.trim()||'';
+ const ver=g(/Application:\s*Version=([^\r\n]+)/)||g(/Version:\s*([^\r\n]+)/);
+ addTech([['תוכנה','BarTender (Seagull Scientific)'],['גרסת BarTender',ver],['מהדורה',g(/Edition:\s*([^\r\n]+)/)],['Build',g(/Build Number:\s*([^\r\n]+)/)],['גרסת פורמט',g(/Format Version:\s*([^\r\n]+)/)]]);
+ const box=document.createElement('div');view.replaceChildren(box);
+ const intro=document.createElement('p');intro.style.marginTop='0';intro.textContent='זו תבנית מדבקה של BarTender – תוכנה לעיצוב והדפסה של מדבקות וברקודים. כדי לערוך אותה או להדפיס ממנה עם נתונים משתנים צריך את BarTender במחשב ווינדוס. מפתח מציג את התצוגה המקדימה של המדבקה ששמורה בתוך הקובץ.';box.append(intro);
+ const img=await showImages(findImages(u),box,'');
+ if(img){state.img=img;img.style.maxHeight='60vh';img.style.border='1px solid var(--line)';img.style.borderRadius='8px';img.style.background='#fff';
+  addTech([['תצוגה מקדימה',img.naturalWidth+'×'+img.naturalHeight]]);
+  conv('שמור את המדבקה כתמונה (PNG)',async()=>[base(f.name)+'.png',img._blob.type==='image/png'?img._blob:await imgBlob(img,'image/png')]);
+  conv('שמור את המדבקה כ-JPG',async()=>[base(f.name)+'.jpg',await imgBlob(img,'image/jpeg',.95)]);
+ }else{const w=document.createElement('p');w.className='warn';w.textContent='בקובץ הזה לא נשמרה תצוגה מקדימה, ולכן אי אפשר להציג את המדבקה בלי BarTender.';box.append(w)}
+ const tx=[...new Set(strings16(u.subarray(0,Math.min(u.length,8e6))))].filter(s=>!/^(tEXt|IDAT|IHDR|IEND)/.test(s)).slice(0,300);
+ const asciiTx=strings(u.subarray(0,Math.min(u.length,4e6))).filter(s=>/^[A-Z][A-Za-z]+(Data|Ds|Event)$/.test(s));
+ if(tx.length){const d=document.createElement('details');d.innerHTML='<summary>טקסטים שנמצאו בתבנית</summary>';const pre=document.createElement('pre');pre.className='txt wrapon';pre.dir='auto';pre.style.textAlign='start';pre.textContent=tx.join('\n');d.append(pre);box.append(d)}
+ if(asciiTx.length){const kinds=[...new Set(asciiTx)].map(s=>s.replace(/(Data|Ds|Event)$/,'')).map(s=>({BcC128:'ברקוד Code 128',BcC39FullAscii:'ברקוד Code 39',Text:'טקסט',Picture:'תמונה',Box:'מלבן',Line:'קו',Circle:'עיגול',RFID:'RFID',DbQueryPrompt:'שאילתת מסד נתונים',InputFile:'קובץ נתונים',Dialog:'חלון הזנה בהדפסה',Script:'סקריפט'}[s])).filter(Boolean);if(kinds.length)addTech([['רכיבים בתבנית',[...new Set(kinds)].join(' · ')]])}
+ state.text='BarTender label template. '+head.replace(/[^\x20-\x7e\r\n]/g,'').slice(0,600)+'\nTexts:\n'+tx.join('\n');
+};
 V.bin=async(f,d,quiet)=>{
  const u=new Uint8Array(await f.slice(0,2e6).arrayBuffer()),st=strings(u);
  const p=document.createElement('div');if(!quiet)p.innerHTML=`<p style="margin-top:0">${esc(BIN[d.label]||'מפתח לא מכיר את סוג הקובץ הזה, ואייפון לא יכול לפתוח אותו ישירות. הנה מה שאפשר ללמוד ממנו:')}</p>`;
  const h=document.createElement('h3');h.textContent='מילים קריאות שנמצאו בקובץ';h.style.fontSize='15px';const pre=document.createElement('pre');pre.className='txt';pre.style.maxHeight='320px';pre.textContent=st.slice(0,400).join('\n')||'—';
  p.append(h,pre);if(quiet)view.append(p);else view.replaceChildren(p);$('#hexBox').open=true;
+ try{const ims=findImages(u,8);if(ims.length){const holder=document.createElement('div');p.prepend(holder);const img=await showImages(ims,holder,'נמצאה תמונה בתוך הקובץ:');if(img){state.img=img;img.style.maxHeight='50vh';conv('שמור את התמונה שנמצאה',async()=>[base(f.name)+(img._blob.type==='image/png'?'.png':'.jpg'),img._blob])}}
+  const s16=strings16(u.subarray(0,Math.min(u.length,4e6)),4).filter(s=>/[\u05d0-\u05ea]/.test(s));if(s16.length){const h2=document.createElement('h3');h2.style.fontSize='15px';h2.textContent='טקסט בעברית שנמצא בקובץ';const p2=document.createElement('pre');p2.className='txt wrapon';p2.dir='auto';p2.style.textAlign='start';p2.textContent=[...new Set(s16)].slice(0,200).join('\n');p.append(h2,p2)}}catch(e){}
  state.text=(BIN[d.label]||'')+'\nStrings found:\n'+st.slice(0,300).join('\n');
 };
 function strings(u){const r=[];let s='';for(const b of u){if(b>=32&&b<127)s+=String.fromCharCode(b);else{if(s.length>=5)r.push(s);s=''}if(r.length>2000)break}return r}
@@ -756,8 +802,8 @@ async function ask(q){
 
 
 /* ---------- lock colour ---------- */
-function setLock(s,msg){const sl=$('#slot');sl.classList.remove('ok','lockd','pulse');if(s)sl.classList.add(s);$('#lockMsg').textContent=msg??(s==='ok'?'✓ פתוח':s==='lockd'?'נעול – צריך סיסמה או הרשאה':'')}
-function savedOk(){setLock('ok','✓ הקובץ נשמר');const sl=$('#slot');void sl.offsetWidth;sl.classList.add('pulse');const l=$('#rdylock');if(l)l.style.color='#2fbf62'}
+function setLock(s,msg){const sl=$('#slot'),hl=$('#hlock');sl.classList.remove('ok','lockd','pulse');hl.classList.remove('ok','lockd','pulse');if(s){sl.classList.add(s);hl.classList.add(s)}$('#lockMsg').textContent=msg??(s==='ok'?'✓ פתוח':s==='lockd'?'נעול – צריך סיסמה או הרשאה':'');$('#hlockT').textContent=s==='ok'?(msg&&/נשמר/.test(msg)?'נשמר':'פתוח'):s==='lockd'?'נעול':''}
+function savedOk(){setLock('ok','✓ הקובץ נשמר');const sl=$('#slot'),hl=$('#hlock');void sl.offsetWidth;sl.classList.add('pulse');hl.classList.add('pulse');const l=$('#rdylock');if(l)l.style.color='#2fbf62'}
 
 /* ---------- .mft secure format ----------
    'MFT1' | u32 header length | header JSON | AES-256-GCM(payload)
@@ -900,9 +946,9 @@ tx('readonly',s=>s.getAll()).then(a=>showRecent((a||[]).sort((x,y)=>y.t-x.t).sli
 $('#clr').onclick=async()=>{try{await tx('readwrite',s=>s.clear())}catch(e){}showRecent([])};
 
 /* ---------- folder sorter ---------- */
-const CATS=[['מאובטחים (.mft)','mft'],['תמונות','image'],['סרטונים','video'],['שמע','audio'],['PDF','pdf'],['מסמכים','docx'],['גיליונות','xlsx'],['מצגות','pptx'],['ספרים','epub'],['מיילים','eml'],['אנשי קשר ויומן','text'],['כתוביות','text'],['קוד ונתונים','text'],['ארכיונים','zip'],['גופנים','font'],['תוכנות','bin'],['אחר','bin']];
+const CATS=[['מדבקות BarTender','btw'],['מאובטחים (.mft)','mft'],['תמונות','image'],['סרטונים','video'],['שמע','audio'],['PDF','pdf'],['מסמכים','docx'],['גיליונות','xlsx'],['מצגות','pptx'],['ספרים','epub'],['מיילים','eml'],['אנשי קשר ויומן','text'],['כתוביות','text'],['קוד ונתונים','text'],['ארכיונים','zip'],['גופנים','font'],['תוכנות','bin'],['אחר','bin']];
 const ZEXT={docx:['docx','DOCX','מסמך Word'],xlsx:['xlsx','XLSX','גיליון Excel'],pptx:['pptx','PPTX','מצגת PowerPoint'],epub:['epub','EPUB','ספר אלקטרוני'],pages:['iwork','PAGES','מסמך Pages'],numbers:['iwork','NUMBERS','גיליון Numbers'],key:['iwork','KEY','מצגת Keynote'],odt:['odf','ODT','מסמך OpenDocument'],odp:['odf','ODP','מצגת OpenDocument'],ods:['xlsx','ODS','גיליון OpenDocument'],apk:['bin','APK','אפליקציה לאנדרואיד'],ipa:['bin','IPA','אפליקציית iOS']};
-function catOf(d){const L=d.label;if(d.kind==='mft')return'מאובטחים (.mft)';
+function catOf(d){const L=d.label;if(d.kind==='btw')return'מדבקות BarTender';if(d.kind==='mft')return'מאובטחים (.mft)';
  if(d.kind==='image'||L==='SVG'||L==='PSD')return'תמונות';if(d.kind==='video')return'סרטונים';if(d.kind==='audio')return'שמע';if(d.kind==='pdf')return'PDF';
  if(L==='PAGES'||L==='ODT'||d.kind==='docx'||d.kind==='rtf'||L==='TXT'||L==='MD'||(d.kind==='ole'&&L!=='XLS'&&L!=='PPT'))return'מסמכים';
  if(d.kind==='xlsx'||L==='NUMBERS'||L==='CSV'||L==='TSV'||L==='XLS')return'גיליונות';
@@ -958,7 +1004,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-08.3';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-08.4';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='iphone';
