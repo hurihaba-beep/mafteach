@@ -77,6 +77,9 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 .sortbtn{position:relative;margin:14px 0 0 8px;background:rgba(255,255,255,.55);border-color:rgba(22,21,18,.25);color:var(--dk);font-weight:500}
 .vh{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 .tip{font-size:14px;margin:8px 0 0;max-width:62ch}
+.andpick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.andpick .btn{position:relative;justify-content:center;background:#fff;color:var(--dk);border-color:rgba(22,21,18,.25);font-weight:600;min-height:52px;white-space:normal;text-align:center;line-height:1.2}
+.andpick .tip{grid-column:1/-1;margin:2px 0 0}
 .hint{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;font-size:14px}
 .hint i{font-style:normal;background:rgba(22,21,18,.09);padding:4px 10px;border-radius:99px}
 </style>
@@ -96,13 +99,19 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
     <g id="key"><rect x="96" y="40" width="8" height="58" rx="3" fill="#e9e4d6"/><rect x="104" y="44" width="10" height="6" fill="#e9e4d6"/><rect x="104" y="56" width="7" height="6" fill="#e9e4d6"/><circle cx="100" cy="30" r="16" fill="none" stroke="#e9e4d6" stroke-width="7"/></g>
    </svg>
    <b>הקש כדי לבחור קובץ</b>
-   <span>מהקבצים, מהתמונות או מ-iCloud · אפשר גם לגרור או להדביק</span>
+   <span id="slotSub">מהקבצים, מהתמונות או מ-iCloud · אפשר גם לגרור או להדביק</span>
    <em id="lockMsg" role="status" style="font-style:normal"></em>
   </label>
+  <div class="andpick hide" id="andPick">
+   <label class="btn"><input type="file" id="pickA1" multiple class="vh">קבצים</label>
+   <label class="btn"><input type="file" id="pickA2" multiple accept="image/*,video/*" class="vh">תמונות וסרטונים</label>
+   <label class="btn"><input type="file" id="pickA3" accept="image/*" capture="environment" class="vh">צלם במצלמה</label>
+   <p class="tip" id="andTip">הכי קל: בכל אפליקציה (וואטסאפ, ג'ימייל, הגלריה, הקבצים) לחץ "שתף" ← "מפתח". כדי ש"מפתח" יופיע שם, התקן אותו פעם אחת: בתפריט ⋮ של Chrome ← "התקנת אפליקציה".</p>
+  </div>
   <label class="btn sortbtn"><input type="file" id="pickMany" multiple webkitdirectory class="vh">מיין תיקייה שלמה לפי סוגים</label>
   <label class="btn sortbtn"><input type="file" id="pickMany2" multiple class="vh">מיין הרבה קבצים</label>
   <button type="button" class="btn sortbtn hide" id="cleanDir">מיין ונקה תיקייה במחשב (כולל מחיקה)</button>
-  <p class="tip">באייפון: אפשר לבחור הרבה קבצים בבת אחת, או ללחוץ לחיצה ארוכה על תיקייה באפליקציית "קבצים", לבחור "דחוס" ולהכניס לכאן את קובץ ה-ZIP – מפתח ימיין את כל מה שבתוכו.</p>
+  <p class="tip hide" id="iosTip">באייפון: אפשר לבחור הרבה קבצים בבת אחת, או ללחוץ לחיצה ארוכה על תיקייה באפליקציית "קבצים", לבחור "דחוס" ולהכניס לכאן את קובץ ה-ZIP – מפתח ימיין את כל מה שבתוכו.</p>
   <div class="hint"><i>PDF</i><i>Word</i><i>Excel</i><i>PowerPoint</i><i>HEIC</i><i>ZIP</i><i>וידאו ושמע</i><i>מיילים .eml</i><i>אנשי קשר</i><i>יומן</i><i>גופנים</i><i>Pages / Numbers / Keynote</i><i>ועוד הרבה</i></div>
  </div>
 </header>
@@ -1123,7 +1132,21 @@ async function pickDirForClean(){
 const many=fs=>{fs=[...fs].filter(Boolean);if(!fs.length)return;if(fs.length===1){$('#sorter').classList.add('hide');return open(fs[0])}sorter(fs.map(f=>({f,path:f.webkitRelativePath||f.name})),fs[0].webkitRelativePath?fs[0].webkitRelativePath.split('/')[0]:'')};
 $('#pick').onchange=e=>{many(e.target.files);e.target.value=''};
 $('#pickMany').onchange=$('#pickMany2').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)sorter(fs.map(f=>({f,path:f.webkitRelativePath||f.name})),fs[0].webkitRelativePath?fs[0].webkitRelativePath.split('/')[0]:'')};
-if(canPickDir()){$('#cleanDir').classList.remove('hide');$('#cleanDir').onclick=pickDirForClean}
+{const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),and=/Android/i.test(ua);
+ if(ios)$('#iosTip').classList.remove('hide');
+ if(and)$('#slotSub').textContent='מהקבצים, מהגלריה או מ-Google Drive';
+ else if(!ios)$('#slotSub').textContent='או גרור לכאן קבצים ותיקיות מהמחשב · אפשר גם להדביק (Ctrl+V)';}
+if(/Android/i.test(navigator.userAgent)){$('#andPick').classList.remove('hide');['pickA1','pickA2','pickA3'].forEach(id=>$('#'+id).onchange=e=>{many(e.target.files);e.target.value=''});if(matchMedia('(display-mode: standalone)').matches)$('#andTip').textContent='טיפ: בכל אפליקציה לחץ "שתף" ← "מפתח", והקובץ ייפתח כאן ישר.'}
+/* files shared to the installed app (Android share menu) or opened with it (computer "Open with") */
+(async()=>{try{if(/[?&]shared=1/.test(location.search)){history.replaceState(null,'',location.pathname);
+  const db=await new Promise((ok,no)=>{const r=indexedDB.open('mafteach-share',1);r.onupgradeneeded=()=>r.result.createObjectStore('x');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+  const rec=await new Promise(ok=>{const q=db.transaction('x').objectStore('x').get('last');q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)});
+  db.transaction('x','readwrite').objectStore('x').delete('last');
+  if(rec&&rec.files&&rec.files.length)many(rec.files);
+  else if(rec&&(rec.text||rec.url))open(new File([[rec.title,rec.text,rec.url].filter(Boolean).join('\n')],(cleanName(rec.title||'')||'טקסט ששותף')+'.txt',{type:'text/plain'}));
+  else toast('לא התקבל קובץ מהשיתוף')}}catch(e){toast('לא הצלחתי לקבל את הקובץ ששותף')}})();
+if('launchQueue' in window)launchQueue.setConsumer(async p=>{if(!p.files||!p.files.length)return;const fs=[];for(const fh of p.files){try{fs.push(await fh.getFile())}catch(e){}}if(fs.length)many(fs)});
+if(canPickDir()&&!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){$('#cleanDir').classList.remove('hide');$('#cleanDir').onclick=pickDirForClean}
 const slot=$('#slot');
 addEventListener('dragover',e=>{e.preventDefault();slot.classList.add('over')});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)slot.classList.remove('over')});
@@ -1134,7 +1157,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-08.6';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-08.7';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='iphone';

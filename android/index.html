@@ -77,6 +77,9 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 .sortbtn{position:relative;margin:14px 0 0 8px;background:rgba(255,255,255,.55);border-color:rgba(22,21,18,.25);color:var(--dk);font-weight:500}
 .vh{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 .tip{font-size:14px;margin:8px 0 0;max-width:62ch}
+.andpick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.andpick .btn{position:relative;justify-content:center;background:#fff;color:var(--dk);border-color:rgba(22,21,18,.25);font-weight:600;min-height:52px;white-space:normal;text-align:center;line-height:1.2}
+.andpick .tip{grid-column:1/-1;margin:2px 0 0}
 .hint{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;font-size:14px}
 .hint i{font-style:normal;background:rgba(22,21,18,.09);padding:4px 10px;border-radius:99px}
 </style>
@@ -96,13 +99,19 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
     <g id="key"><rect x="96" y="40" width="8" height="58" rx="3" fill="#e9e4d6"/><rect x="104" y="44" width="10" height="6" fill="#e9e4d6"/><rect x="104" y="56" width="7" height="6" fill="#e9e4d6"/><circle cx="100" cy="30" r="16" fill="none" stroke="#e9e4d6" stroke-width="7"/></g>
    </svg>
    <b>הקש כדי לבחור קובץ</b>
-   <span>מהקבצים, מהתמונות או מ-iCloud · אפשר גם לגרור או להדביק</span>
+   <span id="slotSub">מהקבצים, מהתמונות או מ-iCloud · אפשר גם לגרור או להדביק</span>
    <em id="lockMsg" role="status" style="font-style:normal"></em>
   </label>
+  <div class="andpick hide" id="andPick">
+   <label class="btn"><input type="file" id="pickA1" multiple class="vh">קבצים</label>
+   <label class="btn"><input type="file" id="pickA2" multiple accept="image/*,video/*" class="vh">תמונות וסרטונים</label>
+   <label class="btn"><input type="file" id="pickA3" accept="image/*" capture="environment" class="vh">צלם במצלמה</label>
+   <p class="tip" id="andTip">הכי קל: בכל אפליקציה (וואטסאפ, ג'ימייל, הגלריה, הקבצים) לחץ "שתף" ← "מפתח". כדי ש"מפתח" יופיע שם, התקן אותו פעם אחת: בתפריט ⋮ של Chrome ← "התקנת אפליקציה".</p>
+  </div>
   <label class="btn sortbtn"><input type="file" id="pickMany" multiple webkitdirectory class="vh">מיין תיקייה שלמה לפי סוגים</label>
   <label class="btn sortbtn"><input type="file" id="pickMany2" multiple class="vh">מיין הרבה קבצים</label>
   <button type="button" class="btn sortbtn hide" id="cleanDir">מיין ונקה תיקייה במחשב (כולל מחיקה)</button>
-  <p class="tip">באייפון: אפשר לבחור הרבה קבצים בבת אחת, או ללחוץ לחיצה ארוכה על תיקייה באפליקציית "קבצים", לבחור "דחוס" ולהכניס לכאן את קובץ ה-ZIP – מפתח ימיין את כל מה שבתוכו.</p>
+  <p class="tip hide" id="iosTip">באייפון: אפשר לבחור הרבה קבצים בבת אחת, או ללחוץ לחיצה ארוכה על תיקייה באפליקציית "קבצים", לבחור "דחוס" ולהכניס לכאן את קובץ ה-ZIP – מפתח ימיין את כל מה שבתוכו.</p>
   <div class="hint"><i>PDF</i><i>Word</i><i>Excel</i><i>PowerPoint</i><i>HEIC</i><i>ZIP</i><i>וידאו ושמע</i><i>מיילים .eml</i><i>אנשי קשר</i><i>יומן</i><i>גופנים</i><i>Pages / Numbers / Keynote</i><i>ועוד הרבה</i></div>
  </div>
 </header>
@@ -253,7 +262,7 @@ footer ol{padding-inline-start:20px;margin:6px 0}
 </style>
 <footer class="wrap">
  <h2 id="howto" style="font-size:17px;color:var(--ink);margin:0 0 4px">להתקין כאפליקציה באנדרואיד</h2>
- <ol><li>פתח את הקישור ב-<b>Chrome</b> (מוואטסאפ: ⋮ ← "פתח ב-Chrome").</li><li>לחץ על הכפתור <b>"התקן כאפליקציה"</b> למעלה, או בתפריט ⋮ ← <b>"התקנת אפליקציה"</b> / "הוספה למסך הבית".</li><li>ב-Samsung Internet: תפריט ☰ ← "הוסף דף אל" ← "מסך הבית".</li></ol>
+ <ol><li>פתח את הקישור ב-<b>Chrome</b> (מוואטסאפ: ⋮ ← "פתח ב-Chrome").</li><li>לחץ על הכפתור <b>"התקן כאפליקציה"</b> למעלה, או בתפריט ⋮ ← <b>"התקנת אפליקציה"</b>.</li><li>זהו! מעכשיו בכל אפליקציה – וואטסאפ, ג׳ימייל, הגלריה, הקבצים – לחץ <b>"שתף" ← "מפתח"</b> והקובץ נפתח ישר.</li><li>ב-Samsung Internet: תפריט ☰ ← "הוסף דף אל" ← "מסך הבית" (השיתוף הישיר עובד רק אחרי התקנה מ-Chrome).</li></ol>
  <p>כל הקבצים נפתחים אצלך במכשיר ולא נשלחים לשום מקום.</p>
  <p><a href="../">גרסאות למכשירים אחרים</a></p>
  <div id="gh-copyright" dir="rtl" lang="he" style="text-align:center;font-size:12px;line-height:1.7;opacity:.78;padding:22px 14px 8px;clear:both;"><img src="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMTAwIDEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayIgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiPiA8ZGVmcz4gPGxpbmVhckdyYWRpZW50IGlkPSJmR29sZCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIxMDAlIiB5Mj0iMTAwJSI+IDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiNmNGQ5ODAiLz4gPHN0b3Agb2Zmc2V0PSI0NSUiIHN0b3AtY29sb3I9IiNkNGEwMTciLz4gPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjOGE2YTEyIi8+IDwvbGluZWFyR3JhZGllbnQ+IDxsaW5lYXJHcmFkaWVudCBpZD0iZkdvbGREZWVwIiB4MT0iMCUiIHkxPSIwJSIgeDI9IjAlIiB5Mj0iMTAwJSI+IDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiNlNmI5M2EiLz4gPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjYTg3OTBmIi8+IDwvbGluZWFyR3JhZGllbnQ+IDwvZGVmcz4gPGcgZmlsbD0idXJsKCNmR29sZCkiPiA8cGF0aCBkPSJNNTAuMCAxLjAgTDQ2LjkgMTcuMSBMNTMuMSAxNy4xIFoiLz4gPHBhdGggZD0iTTU5LjggNy4xIEw1NC4zIDE3LjMgTDYwLjMgMTguNyBaIi8+IDxwYXRoIGQ9Ik03MS4zIDUuOSBMNjEuNSAxOS4xIEw2Ny4xIDIxLjcgWiIvPiA8cGF0aCBkPSJNNzcuNCAxNS42IEw2OC4xIDIyLjQgTDcyLjkgMjYuMyBaIi8+IDxwYXRoIGQ9Ik04OC4zIDE5LjQgTDczLjcgMjcuMSBMNzcuNiAzMS45IFoiLz4gPHBhdGggZD0iTTg5LjYgMzAuOSBMNzguMyAzMi45IEw4MC45IDM4LjUgWiIvPiA8cGF0aCBkPSJNOTcuOCAzOS4xIEw4MS4zIDM5LjcgTDgyLjcgNDUuNyBaIi8+IDxwYXRoIGQ9Ik05NC4wIDUwLjAgTDgyLjkgNDYuOSBMODIuOSA1My4xIFoiLz4gPHBhdGggZD0iTTk3LjggNjAuOSBMODIuNyA1NC4zIEw4MS4zIDYwLjMgWiIvPiA8cGF0aCBkPSJNODkuNiA2OS4xIEw4MC45IDYxLjUgTDc4LjMgNjcuMSBaIi8+IDxwYXRoIGQ9Ik04OC4zIDgwLjYgTDc3LjYgNjguMSBMNzMuNyA3Mi45IFoiLz4gPHBhdGggZD0iTTc3LjQgODQuNCBMNzIuOSA3My43IEw2OC4xIDc3LjYgWiIvPiA8cGF0aCBkPSJNNzEuMyA5NC4xIEw2Ny4xIDc4LjMgTDYxLjUgODAuOSBaIi8+IDxwYXRoIGQ9Ik01OS44IDkyLjkgTDYwLjMgODEuMyBMNTQuMyA4Mi43IFoiLz4gPHBhdGggZD0iTTUwLjAgOTkuMCBMNTMuMSA4Mi45IEw0Ni45IDgyLjkgWiIvPiA8cGF0aCBkPSJNNDAuMiA5Mi45IEw0NS43IDgyLjcgTDM5LjcgODEuMyBaIi8+IDxwYXRoIGQ9Ik0yOC43IDk0LjEgTDM4LjUgODAuOSBMMzIuOSA3OC4zIFoiLz4gPHBhdGggZD0iTTIyLjYgODQuNCBMMzEuOSA3Ny42IEwyNy4xIDczLjcgWiIvPiA8cGF0aCBkPSJNMTEuNyA4MC42IEwyNi4zIDcyLjkgTDIyLjQgNjguMSBaIi8+IDxwYXRoIGQ9Ik0xMC40IDY5LjEgTDIxLjcgNjcuMSBMMTkuMSA2MS41IFoiLz4gPHBhdGggZD0iTTIuMiA2MC45IEwxOC43IDYwLjMgTDE3LjMgNTQuMyBaIi8+IDxwYXRoIGQ9Ik02LjAgNTAuMCBMMTcuMSA1My4xIEwxNy4xIDQ2LjkgWiIvPiA8cGF0aCBkPSJNMi4yIDM5LjEgTDE3LjMgNDUuNyBMMTguNyAzOS43IFoiLz4gPHBhdGggZD0iTTEwLjQgMzAuOSBMMTkuMSAzOC41IEwyMS43IDMyLjkgWiIvPiA8cGF0aCBkPSJNMTEuNyAxOS40IEwyMi40IDMxLjkgTDI2LjMgMjcuMSBaIi8+IDxwYXRoIGQ9Ik0yMi42IDE1LjYgTDI3LjEgMjYuMyBMMzEuOSAyMi40IFoiLz4gPHBhdGggZD0iTTI4LjcgNS45IEwzMi45IDIxLjcgTDM4LjUgMTkuMSBaIi8+IDxwYXRoIGQ9Ik00MC4yIDcuMSBMMzkuNyAxOC43IEw0NS43IDE3LjMgWiIvPiA8L2c+IDxjaXJjbGUgY3g9IjUwIiBjeT0iNTAiIHI9IjMwIiBmaWxsPSJ1cmwoI2ZHb2xkRGVlcCkiLz4gPGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iMzAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzdhNWMxMCIgc3Ryb2tlLXdpZHRoPSIxLjUiLz4gPHBhdGggZD0iTTI4IDQyIFEzOCAzNCA0OCA0MCIgc3Ryb2tlPSIjNWEzZDBhIiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPiA8cGF0aCBkPSJNNTIgNDAgUTYyIDM0IDcyIDQyIiBzdHJva2U9IiM1YTNkMGEiIHN0cm9rZS13aWR0aD0iMyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+IDx0ZXh0IHg9IjUwIiB5PSI2MyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9Ikdlb3JnaWEsICdUaW1lcyBOZXcgUm9tYW4nLCBzZXJpZiIgZm9udC13ZWlnaHQ9IjcwMCIgZm9udC1zaXplPSIzMCIgZmlsbD0iIzVhM2QwYSI+R0g8L3RleHQ+IDxwYXRoIGQ9Ik0zNCA2OCBMNDAgNzQgTDQ2IDY4IEw1MCA3NiBMNTQgNjggTDYwIDc0IEw2NiA2OCIgc3Ryb2tlPSIjYjcxYzFjIiBzdHJva2Utd2lkdGg9IjIuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+IDwvc3ZnPg==" alt="GH" width="28" height="28" style="display:block;margin:0 auto 4px">© 2026 גיא חורי · מפתח · כל הזכויות שמורות. הקוד, העיצוב, התוכן והשם מוגנים בזכויות יוצרים; אין להעתיק, לשכפל או להפיץ ללא אישור בכתב.<br><span style="opacity:.6" id="ghv"></span></div>
@@ -1123,7 +1132,21 @@ async function pickDirForClean(){
 const many=fs=>{fs=[...fs].filter(Boolean);if(!fs.length)return;if(fs.length===1){$('#sorter').classList.add('hide');return open(fs[0])}sorter(fs.map(f=>({f,path:f.webkitRelativePath||f.name})),fs[0].webkitRelativePath?fs[0].webkitRelativePath.split('/')[0]:'')};
 $('#pick').onchange=e=>{many(e.target.files);e.target.value=''};
 $('#pickMany').onchange=$('#pickMany2').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)sorter(fs.map(f=>({f,path:f.webkitRelativePath||f.name})),fs[0].webkitRelativePath?fs[0].webkitRelativePath.split('/')[0]:'')};
-if(canPickDir()){$('#cleanDir').classList.remove('hide');$('#cleanDir').onclick=pickDirForClean}
+{const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),and=/Android/i.test(ua);
+ if(ios)$('#iosTip').classList.remove('hide');
+ if(and)$('#slotSub').textContent='מהקבצים, מהגלריה או מ-Google Drive';
+ else if(!ios)$('#slotSub').textContent='או גרור לכאן קבצים ותיקיות מהמחשב · אפשר גם להדביק (Ctrl+V)';}
+if(/Android/i.test(navigator.userAgent)){$('#andPick').classList.remove('hide');['pickA1','pickA2','pickA3'].forEach(id=>$('#'+id).onchange=e=>{many(e.target.files);e.target.value=''});if(matchMedia('(display-mode: standalone)').matches)$('#andTip').textContent='טיפ: בכל אפליקציה לחץ "שתף" ← "מפתח", והקובץ ייפתח כאן ישר.'}
+/* files shared to the installed app (Android share menu) or opened with it (computer "Open with") */
+(async()=>{try{if(/[?&]shared=1/.test(location.search)){history.replaceState(null,'',location.pathname);
+  const db=await new Promise((ok,no)=>{const r=indexedDB.open('mafteach-share',1);r.onupgradeneeded=()=>r.result.createObjectStore('x');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+  const rec=await new Promise(ok=>{const q=db.transaction('x').objectStore('x').get('last');q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)});
+  db.transaction('x','readwrite').objectStore('x').delete('last');
+  if(rec&&rec.files&&rec.files.length)many(rec.files);
+  else if(rec&&(rec.text||rec.url))open(new File([[rec.title,rec.text,rec.url].filter(Boolean).join('\n')],(cleanName(rec.title||'')||'טקסט ששותף')+'.txt',{type:'text/plain'}));
+  else toast('לא התקבל קובץ מהשיתוף')}}catch(e){toast('לא הצלחתי לקבל את הקובץ ששותף')}})();
+if('launchQueue' in window)launchQueue.setConsumer(async p=>{if(!p.files||!p.files.length)return;const fs=[];for(const fh of p.files){try{fs.push(await fh.getFile())}catch(e){}}if(fs.length)many(fs)});
+if(canPickDir()&&!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){$('#cleanDir').classList.remove('hide');$('#cleanDir').onclick=pickDirForClean}
 const slot=$('#slot');
 addEventListener('dragover',e=>{e.preventDefault();slot.classList.add('over')});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)slot.classList.remove('over')});
@@ -1134,7 +1157,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-08.6';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-08.7';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='android';
