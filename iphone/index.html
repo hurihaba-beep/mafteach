@@ -67,6 +67,11 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 .slot svg{width:min(190px,52vw);height:auto;display:block}
 #key{transform-origin:100px 96px;transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
 .slot.turn #key{transform:rotate(-90deg)}
+.slot stop{transition:stop-color .6s}
+.slot.ok .s1{stop-color:#d4f8de}.slot.ok .s2{stop-color:#2fbf62}.slot.ok .s3{stop-color:#11713a}
+.slot.lockd .s1{stop-color:#ffc9c1}.slot.lockd .s2{stop-color:#e2483a}.slot.lockd .s3{stop-color:#8f1a10}
+.slot.pulse svg{animation:pl .55s 2}@keyframes pl{50%{transform:scale(1.07)}}
+#lockMsg{display:block;min-height:1.4em;margin-top:6px;font-size:15px;font-weight:500;color:#f6efd9}
 .slot b{display:block;font-size:21px;margin-top:10px}
 .slot span{display:block;color:#c9c0a4;font-size:15px;margin-top:4px}
 .sortbtn{position:relative;margin:14px 0 0 8px;background:rgba(255,255,255,.55);border-color:rgba(22,21,18,.25);color:var(--dk);font-weight:500}
@@ -84,7 +89,7 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
    <svg viewBox="0 0 200 200" aria-hidden="true">
     <circle cx="100" cy="96" r="78" fill="#2a2823"/>
     <circle cx="100" cy="96" r="70" fill="url(#g)"/>
-    <defs><radialGradient id="g" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffe089"/><stop offset=".55" stop-color="#f2c230"/><stop offset="1" stop-color="#b8860b"/></radialGradient></defs>
+    <defs><radialGradient id="g" cx=".35" cy=".3" r=".8"><stop class="s1" offset="0" stop-color="#ffe089"/><stop class="s2" offset=".55" stop-color="#f2c230"/><stop class="s3" offset="1" stop-color="#b8860b"/></radialGradient></defs>
     <circle cx="100" cy="96" r="70" fill="none" stroke="#fff3c4" stroke-opacity=".5" stroke-width="1.5"/>
     <g fill="#8a6408"><circle cx="100" cy="36" r="4"/><circle cx="100" cy="156" r="4"/><circle cx="40" cy="96" r="4"/><circle cx="160" cy="96" r="4"/></g>
     <path d="M100 70a16 16 0 0 0-8 29.8L86 128h28l-6-28.2A16 16 0 0 0 100 70z" fill="#161512"/>
@@ -92,6 +97,7 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
    </svg>
    <b>הקש כדי לבחור קובץ</b>
    <span>מהקבצים, מהתמונות או מ-iCloud · אפשר גם לגרור או להדביק</span>
+   <em id="lockMsg" role="status" style="font-style:normal"></em>
   </label>
   <label class="btn sortbtn"><input type="file" id="pickMany" multiple webkitdirectory class="vh">מיין תיקייה שלמה לפי סוגים</label>
   <label class="btn sortbtn"><input type="file" id="pickMany2" multiple class="vh">מיין הרבה קבצים</label>
@@ -108,6 +114,19 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 .chip .bd{width:34px;height:34px;font-size:10px}
 .chip bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 </style>
+<style>
+#vault .panel{display:grid;gap:12px}
+.idcard{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+.fp{font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:isolate;letter-spacing:.04em;font-size:14px;white-space:nowrap}
+.ct{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.ct small{color:var(--mut)}
+#qr{display:grid;place-items:center;padding:12px;background:#fff;border-radius:14px;width:max-content;margin:0 auto}
+.vrow{display:flex;gap:8px;flex-wrap:wrap}
+.vin{flex:1;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;min-width:180px}
+.mftbox{border:1.5px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:10px}
+.okline{color:#1f9d55;font-weight:600}.badline{color:var(--warn);font-weight:600}
+</style>
+<section class="wrap sec" id="vault"><details class="panel" id="vaultD"><summary style="font-size:17px;font-weight:700">קבצים מאובטחים .mft – המפתח האישי שלך ואנשי הקשר</summary><div id="vaultBody" style="display:grid;gap:12px"></div></details></section>
 <section class="recent wrap hide" id="recentBox"><div class="top"><h2>נפתחו לאחרונה</h2><button class="btn" id="clr" style="min-height:36px;font-size:14px">נקה</button></div><div class="chips" id="recent"></div></section>
 
 <style>
@@ -200,7 +219,7 @@ footer ol{padding-inline-start:20px;margin:6px 0}
 .legal{margin-top:18px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;font-size:14px;color:var(--ink)}
 .upd{position:sticky;top:0;z-index:8;background:var(--acc);color:#fff;padding:10px max(4vw,16px);font-size:15px;text-align:center}.upd a{color:#fff;font-weight:700}
 .svbg{position:fixed;inset:0;background:#0007;z-index:20;display:grid;align-items:end;justify-items:center;padding:12px}
-.sv{width:100%;max-width:520px;background:var(--card);color:var(--ink);border-radius:22px;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 10px 40px #0005;display:grid;gap:12px}
+.sv{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;width:100%;max-width:520px;background:var(--card);color:var(--ink);border-radius:22px;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 10px 40px #0005;display:grid;gap:12px}
 .sv h3{margin:0;font-size:20px}.sv label{display:grid;gap:6px;font-size:15px;font-weight:500}
 .sv input[type=text]{min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;width:100%}
 .svnm{display:flex;align-items:center;gap:6px}.svnm span{color:var(--mut);white-space:nowrap}
@@ -226,18 +245,26 @@ footer ol{padding-inline-start:20px;margin:6px 0}
  <label>למה הקובץ שייך?<input type="text" id="svt" dir="auto" placeholder="למשל: בנק, עבודה, ביטוח, רכב…"></label>
  <div class="svtags" id="svtags"></div>
  <label class="svchk"><input type="checkbox" id="svd"> להוסיף את התאריך של היום לשם</label>
- <label class="svchk"><input type="checkbox" id="svl"> לנעול בסיסמה</label>
+ <label class="svchk"><input type="checkbox" id="svl"> לנעול / להצפין</label>
  <div id="svlock" class="hide" style="display:grid;gap:10px">
   <p class="svsec hide" id="svsec">הקובץ המקורי היה נעול, ולכן הנעילה מסומנת עם אותה סיסמה.</p>
-  <label>סיסמה<div class="svnm"><input type="password" id="svpw" dir="ltr" autocomplete="new-password" style="min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;width:100%"><button type="button" class="btn" id="svshow" style="min-height:46px">הצג</button></div></label>
-  <div class="svtags" id="svkind"><button type="button" data-k="aes" aria-pressed="true">נעילה חזקה (AES-256)</button><button type="button" data-k="zc" aria-pressed="false">נעילה רגילה</button></div>
+  <label id="svpwl">סיסמה<div class="svnm"><input type="password" id="svpw" dir="ltr" autocomplete="new-password" style="min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;width:100%"><button type="button" class="btn" id="svshow" style="min-height:46px">הצג</button></div></label>
+  <div class="svtags" id="svkind"><button type="button" data-k="mft" aria-pressed="true">קובץ ‎.mft – הכי מאובטח</button><button type="button" data-k="aes" aria-pressed="false">ZIP חזק (AES-256)</button><button type="button" data-k="zc" aria-pressed="false">נעילה רגילה</button></div>
   <p class="svprev" id="svkt"></p>
+  <div id="svmft" class="mftbox">
+   <b style="font-size:15px">מי יוכל לפתוח?</b>
+   <label class="svchk" id="svselfL"><input type="checkbox" id="svself" checked> אני (מהמכשיר הזה)</label>
+   <div class="svtags" id="svct"></div>
+   <p class="svprev" id="svctnone">עדיין אין לך אנשי קשר. אפשר להוסיף אותם בחלק "קבצים מאובטחים" בעמוד הראשי, או להשתמש בסיסמה.</p>
+   <label>תוקף עד (לא חובה)<input type="date" id="svexp" style="min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px"></label>
+   <label>הודעה לנמען (לא חובה)<input type="text" id="svnote" dir="auto" maxlength="300" placeholder="למשל: התלוש של נובמבר"></label>
+  </div>
  </div>
  <p class="svprev">הקובץ יישמר בשם: <b id="svp" dir="auto"></b></p>
- <div class="acts" style="margin:0"><button class="btn pri">שמור</button><button type="button" class="btn" id="svx">ביטול</button></div>
+ <div class="acts" style="margin:0;position:sticky;bottom:-18px;background:var(--card);padding:10px 0 4px"><button class="btn pri">שמור</button><button type="button" class="btn" id="svx">ביטול</button></div>
 </form></div>
 <div class="svbg hide" id="rdybg"><div class="sv" role="dialog" aria-labelledby="rdyh">
- <h3 id="rdyh">הקובץ מוכן</h3>
+ <h3 style="display:flex;align-items:center;gap:10px"><svg id="rdylock" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" style="color:var(--mut);transition:color .4s"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="4" y="10" width="16" height="11" rx="3" fill="currentColor"/></svg><span id="rdyh">הקובץ מוכן</span></h3>
  <p style="margin:0;overflow-wrap:anywhere"><b id="rdyn" dir="auto"></b> <span id="rdys" style="color:var(--mut);font-size:14px;white-space:nowrap"></span></p>
  <div class="acts" style="margin:0"><button class="btn pri" id="rdygo" style="font-size:17px;min-height:50px;padding:0 22px">שמור עכשיו</button><button class="btn hide" id="rdyshare">שתף</button><button class="btn" id="rdyx">סגור</button></div>
  <p id="rdymsg" style="margin:0;font-size:15px" role="status"></p>
@@ -276,23 +303,27 @@ const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){r
 const cleanName=s=>s.replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim();
 function askName(name,secret){return new Promise(done=>{
  const bg=$('#svbg'),ext=extOf(name),n=$('#svn'),t=$('#svt'),dt=$('#svd'),tg=$('#svtags'),lk=$('#svl'),pw=$('#svpw'),kd=$('#svkind');
- let kind='aes';lk.checked=!!secret;pw.value=secret||'';pw.type='password';$('#svsec').classList.toggle('hide',!secret);$('#svlock').classList.toggle('hide',!lk.checked);
- const KT={aes:'הצפנה חזקה שקשה מאוד לפרוץ. נפתחת ב"מפתח" או בתוכנה כמו 7-Zip – לא בלחיצה כפולה רגילה בווינדוס או במק.',zc:'נפתחת בכל מחשב בלחיצה כפולה וסיסמה – אבל ההצפנה חלשה ואפשר לפרוץ אותה.'};
- const pk=()=>{[...kd.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===kind));$('#svkt').textContent=KT[kind]};pk();
- kd.onclick=e=>{const b=e.target.closest('button');if(b){kind=b.dataset.k;pk()}};
+ let kind='mft';lk.checked=!!secret;pw.value=typeof secret==='string'?secret:'';const sel=new Set();
+ const cts=lsGet('mft.contacts',[]);$('#svct').replaceChildren(...cts.map(c=>{const b=document.createElement('button');b.type='button';b.textContent=c.n;b.title=c.fp;b.setAttribute('aria-pressed','false');b.onclick=()=>{sel.has(c.id)?sel.delete(c.id):sel.add(c.id);b.setAttribute('aria-pressed',sel.has(c.id))};return b}));$('#svctnone').classList.toggle('hide',cts.length>0);$('#svselfL').classList.toggle('hide',!ME);$('#svself').checked=!!ME;$('#svexp').value='';$('#svnote').value='';pw.type='password';$('#svsec').classList.toggle('hide',!secret);$('#svsec').textContent=secret===true?'הקובץ המקורי היה מאובטח, ולכן האבטחה מסומנת מראש.':'הקובץ המקורי היה נעול, ולכן הנעילה מסומנת עם אותה סיסמה.';$('#svlock').classList.toggle('hide',!lk.checked);
+ const KT={mft:'הצפנת AES-256-GCM, חתימה דיגיטלית שלך, ושם הקובץ מוסתר. נפתח רק ב"מפתח" – בסיסמה או אוטומטית אצל אנשי הקשר שבחרת.',aes:'הצפנה חזקה שקשה מאוד לפרוץ. נפתחת ב"מפתח" או בתוכנה כמו 7-Zip – לא בלחיצה כפולה רגילה בווינדוס או במק.',zc:'נפתחת בכל מחשב בלחיצה כפולה וסיסמה – אבל ההצפנה חלשה ואפשר לפרוץ אותה.'};
+ const pk=()=>{[...kd.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===kind));$('#svkt').textContent=KT[kind];$('#svmft').classList.toggle('hide',kind!=='mft');$('#svpwl').firstChild.textContent=kind==='mft'?'סיסמה (לא חובה אם בחרת אנשים)':'סיסמה';try{paint()}catch(e){}};
+ kd.onclick=e=>{const b=e.target.closest('button');if(b){kind=b.dataset.k;pk()}};pk();
  $('#svshow').onclick=()=>{pw.type=pw.type==='password'?'text':'password';$('#svshow').textContent=pw.type==='password'?'הצג':'הסתר'};
  lk.onchange=()=>{$('#svlock').classList.toggle('hide',!lk.checked);paint();if(lk.checked)pw.focus()};
  n.value=ext?name.slice(0,-(ext.length+1)):name;$('#sve').textContent=ext?'.'+ext:'';t.value=lsGet('mft.lastTag','');dt.checked=lsGet('mft.date',false);
  const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
  const full=()=>{const parts=[cleanName(t.value),cleanName(n.value)||'קובץ'];if(dt.checked)parts.push(today());return parts.filter(Boolean).join(' - ')+(ext?'.'+ext:'')};
- const shown=()=>lk.checked?full().replace(/\.[^.]+$/,'')+'.zip (נעול; בפנים: '+full()+')':full();
+ const shown=()=>lk.checked?full().replace(/\.[^.]+$/,'')+(kind==='mft'?'.mft (מאובטח; השם האמיתי מוסתר בפנים)':'.zip (נעול; בפנים: '+full()+')'):full();
  const tags=[...new Set([...lsGet('mft.tags',[]),...TAGS0])].slice(0,16);
  const paint=()=>{$('#svp').textContent=shown();[...tg.children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===t.value.trim()))};
  tg.replaceChildren(...tags.map(x=>{const b=document.createElement('button');b.type='button';b.textContent=x;b.onclick=()=>{t.value=t.value.trim()===x?'':x;paint()};return b}));
  n.oninput=t.oninput=dt.onchange=paint;paint();bg.classList.remove('hide');setTimeout(()=>n.focus(),50);
  const close=v=>{bg.classList.add('hide');$('#svf').onsubmit=null;done(v)};
  $('#svx').onclick=()=>close(null);lk.onchange;bg.onclick=e=>{if(e.target===bg)close(null)};
- $('#svf').onsubmit=e=>{e.preventDefault();if(lk.checked&&pw.value.length<4){toast('הסיסמה צריכה להיות לפחות 4 תווים');pw.focus();return}const tag=cleanName(t.value);lsSet('mft.lastTag',tag);lsSet('mft.date',dt.checked);if(tag&&!TAGS0.includes(tag))lsSet('mft.tags',[tag,...lsGet('mft.tags',[]).filter(x=>x!==tag)].slice(0,8));close({name:full(),lock:lk.checked?{pw:pw.value,aes:kind==='aes'}:null})};
+ $('#svf').onsubmit=e=>{e.preventDefault();const selfOn=kind==='mft'&&!!ME&&$('#svself').checked;
+ if(lk.checked&&kind==='mft'&&!pw.value&&!sel.size&&!selfOn){toast('בחר מי יוכל לפתוח – אנשי קשר, אתה או סיסמה');return}
+ if(lk.checked&&pw.value&&pw.value.length<(kind==='mft'?8:4)){toast(kind==='mft'?'לקובץ ‎.mft הסיסמה צריכה להיות לפחות 8 תווים':'הסיסמה צריכה להיות לפחות 4 תווים');pw.focus();return}
+ if(lk.checked&&kind!=='mft'&&!pw.value){toast('צריך סיסמה');pw.focus();return}const tag=cleanName(t.value);lsSet('mft.lastTag',tag);lsSet('mft.date',dt.checked);if(tag&&!TAGS0.includes(tag))lsSet('mft.tags',[tag,...lsGet('mft.tags',[]).filter(x=>x!==tag)].slice(0,8));close({name:full(),lock:lk.checked?{kind,pw:pw.value,aes:kind==='aes',contacts:cts.filter(c=>sel.has(c.id)),self:selfOn,expires:$('#svexp').value||null,note:$('#svnote').value.trim()}:null})};
 })}
 const inClaude=()=>!!DL&&!/github\.io$/.test(location.hostname)&&location.protocol!=='file:';
 async function printNow(btn){
@@ -322,7 +353,8 @@ function printHelp(){
 async function saveFile(name,data,secret){
  if(secret===undefined)secret=state.pw||null;
  const r=await askName(name,secret);if(!r)return;name=r.name;
- if(r.lock){try{toast('נועל את הקובץ…');await need('zipjs');zip.configure({useWebWorkers:false});
+ if(r.lock&&r.lock.kind==='mft'){try{toast('מצפין…');data=await mftEncrypt(new File([data instanceof Blob?data:new Blob([data])],name,{type:MIME[extOf(name)]||''}),r.lock);name=name.replace(/\.[^.]+$/,'')+'.mft'}catch(e){toast('ההצפנה לא הצליחה – הקובץ לא נשמר');return}}
+ else if(r.lock){try{toast('נועל את הקובץ…');await need('zipjs');zip.configure({useWebWorkers:false});
   const w=new zip.ZipWriter(new zip.BlobWriter('application/zip'),r.lock.aes?{password:r.lock.pw,encryptionStrength:3}:{password:r.lock.pw,zipCrypto:true});
   await w.add(name,new zip.BlobReader(data instanceof Blob?data:new Blob([data])));data=await w.close();name=name.replace(/\.[^.]+$/,'')+'.zip'}catch(e){toast('הנעילה לא הצליחה – הקובץ לא נשמר');return}}
  deliver(name,data);
@@ -332,7 +364,7 @@ const mobile=()=>/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(/Macint
 function deliver(name,data){
  const blob=data instanceof Blob?data:new Blob([data]),file=new File([blob],name,{type:MIME[extOf(name)]||'application/octet-stream'});
  const bg=$('#rdybg'),msg=$('#rdymsg'),go=$('#rdygo'),lnk=$('#rdylink');
- $('#rdyn').textContent=name;$('#rdys').textContent=size(blob.size);msg.textContent='';go.disabled=false;
+ $('#rdylock').style.color='';$('#rdyn').textContent=name;$('#rdys').textContent=size(blob.size);msg.textContent='';go.disabled=false;
  const share=!DL&&mobile()&&navigator.canShare?.({files:[file]});
  go.textContent=DL?'שמור עכשיו':share?'שמור / שתף':'הורד עכשיו';
  try{URL.revokeObjectURL(lnk.href)}catch(e){}lnk.href=URL.createObjectURL(file);lnk.download=name;lnk.parentElement.classList.toggle('hide',!!DL);
@@ -341,17 +373,17 @@ function deliver(name,data){
  const close=()=>{bg.classList.add('hide');$('#rdyh').textContent='הקובץ מוכן'};
  go.onclick=async()=>{msg.textContent='';
   try{
-   if(DL){await DL.save({filename:name,data:blob});msg.textContent='✓ נשמר';setTimeout(close,1200)}
-   else if(share){await navigator.share({files:[file],title:name});msg.textContent='✓ בוצע';setTimeout(close,1200)}
-   else{lnk.click();msg.textContent='✓ ההורדה התחילה – הקובץ בתיקיית "הורדות".'}
+   if(DL){await DL.save({filename:name,data:blob});msg.textContent='✓ נשמר';savedOk();setTimeout(close,1400)}
+   else if(share){await navigator.share({files:[file],title:name});msg.textContent='✓ בוצע';savedOk();setTimeout(close,1400)}
+   else{lnk.click();msg.textContent='✓ ההורדה התחילה – הקובץ בתיקיית "הורדות".';savedOk();setTimeout(close,2600)}
   }catch(e){const c=e?.code||e?.name||'';
-   msg.textContent=c==='declined'||c==='AbortError'?'השמירה בוטלה.':c==='rejected_extension'?'אי אפשר לשמור כאן קובץ מהסוג הזה. אפשר לסמן "לנעול בסיסמה" – הוא יישמר כ-ZIP.':c==='host_unavailable'?'האפליקציה הזו לא יכולה לשמור קבצים. פתח את "מפתח" בדפדפן דרך הקישור ונסה שוב.':'השמירה לא הצליחה ('+(c||'שגיאה')+'). נסה את הקישור למטה, או פתח את "מפתח" דרך הקישור בדפדפן.'}};
+   msg.textContent=c==='declined'||c==='AbortError'?'השמירה בוטלה.':c==='rejected_extension'&&extOf(name)==='mft'?'בתוך אפליקציית Claude אי אפשר לשמור קובצי ‎.mft. פתח את מפתח דרך הקישור hurihaba-beep.github.io/mafteach ושמור משם.':c==='rejected_extension'?'אי אפשר לשמור כאן קובץ מהסוג הזה. אפשר לסמן "לנעול בסיסמה" – הוא יישמר כ-ZIP.':c==='host_unavailable'?'האפליקציה הזו לא יכולה לשמור קבצים. פתח את "מפתח" בדפדפן דרך הקישור ונסה שוב.':'השמירה לא הצליחה ('+(c||'שגיאה')+'). נסה את הקישור למטה, או פתח את "מפתח" דרך הקישור בדפדפן.'}};
  $('#rdyx').onclick=close;bg.onclick=e=>{if(e.target===bg)close()};
  bg.classList.remove('hide');setTimeout(()=>go.focus(),50);
 }
 
 /* ---------- detection by content (magic bytes) ---------- */
-const COL={image:'#1f4fff',video:'#c0392b',audio:'#8e44ad',pdf:'#d3301f',docx:'#2b579a',xlsx:'#1d7245',pptx:'#c4441d',zip:'#6b5a2e',gzip:'#6b5a2e',epub:'#0f7c6b',odf:'#2a6f97',iwork:'#3a3a3c',font:'#111',text:'#555049',rtf:'#2b579a',ole:'#2b579a',eml:'#0a6fb8',bin:'#3b3b3b'};
+const COL={mft:'#14532d',image:'#1f4fff',video:'#c0392b',audio:'#8e44ad',pdf:'#d3301f',docx:'#2b579a',xlsx:'#1d7245',pptx:'#c4441d',zip:'#6b5a2e',gzip:'#6b5a2e',epub:'#0f7c6b',odf:'#2a6f97',iwork:'#3a3a3c',font:'#111',text:'#555049',rtf:'#2b579a',ole:'#2b579a',eml:'#0a6fb8',bin:'#3b3b3b'};
 const K=(kind,label,he)=>({kind,label,he});
 function isText(u){
  if((u[0]===0xff&&u[1]===0xfe)||(u[0]===0xfe&&u[1]===0xff))return true;
@@ -371,6 +403,7 @@ function sniff(u,name){
   if(/^(m4a|m4b|m4p)/.test(b))return K('audio','M4A','שמע M4A');
   if(b.startsWith('3g'))return K('video','3GP','וידאו 3GP');
   return e==='m4a'?K('audio','M4A','שמע M4A'):K('video','MP4','וידאו MP4')}
+ if(A(0,4)==='MFT1')return K('mft','MFT','קובץ מאובטח של מפתח');
  if(A(0,4)==='%PDF')return K('pdf','PDF','מסמך PDF');
  if(H(0x50,0x4b,3,4)||H(0x50,0x4b,5,6))return K('zip','ZIP','ארכיון ZIP');
  if(H(0x1f,0x8b))return K('gzip','GZIP','ארכיון דחוס GZIP');
@@ -396,8 +429,8 @@ function sniff(u,name){
  if(e==='dmg')return K('bin','DMG','תמונת דיסק של מק');
  return K('bin',e?e.toUpperCase().slice(0,5):'?','קובץ בינארי לא מוכר');
 }
-const EXPECT={PNG:['png'],JPEG:['jpg','jpeg','jfif','jpe'],GIF:['gif'],WebP:['webp'],HEIC:['heic','heif','hif'],AVIF:['avif'],PDF:['pdf','ai'],MP4:['mp4','m4v'],MOV:['mov','qt','mp4'],MP3:['mp3'],EXE:['exe','dll','msi','scr','com'],DOCX:['docx','docm','dotx'],XLSX:['xlsx','xlsm','xltx'],PPTX:['pptx','ppsx','potx'],ZIP:['zip']};
-const BIN={
+const EXPECT={MFT:['mft'],PNG:['png'],JPEG:['jpg','jpeg','jfif','jpe'],GIF:['gif'],WebP:['webp'],HEIC:['heic','heif','hif'],AVIF:['avif'],PDF:['pdf','ai'],MP4:['mp4','m4v'],MOV:['mov','qt','mp4'],MP3:['mp3'],EXE:['exe','dll','msi','scr','com'],DOCX:['docx','docm','dotx'],XLSX:['xlsx','xlsm','xltx'],PPTX:['pptx','ppsx','potx'],ZIP:['zip']};
+const BIN={MFT:'קובץ מאובטח של מפתח.',
  '7Z':'ארכיון דחוס בפורמט 7z. אייפון פותח ZIP באופן מובנה, אבל לא 7z – בשביל לחלץ אותו תצטרך אפליקציית חילוץ מה-App Store, או לבקש מהשולח ZIP.',
  RAR:'ארכיון דחוס בפורמט RAR. אפליקציית "קבצים" לא פותחת אותו – נדרשת אפליקציית חילוץ מה-App Store, או לבקש מהשולח ZIP.',
  EXE:'זו תוכנה למחשב ווינדוס. אי אפשר להריץ אותה באייפון. אם קיבלת אותה במייל או בוואטסאפ ממישהו לא מוכר – אל תפתח אותה במחשב.',
@@ -407,13 +440,13 @@ const BIN={
 };
 
 /* ---------- state + entry point ---------- */
-const SECRET=new WeakMap();
+const SECRET=new WeakMap(),SIGINFO=new WeakMap();
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
 const state={pw:null,file:null,d:null,text:'',img:null,conv:[],stack:[]};
 async function open(file,parentStack=[]){
  {const par=parentStack[parentStack.length-1];const s=SECRET.get(file)??(par?SECRET.get(par):undefined);if(s)SECRET.set(file,s);state.pw=s||null}
  state.pdfAll=null;state.file=file;state.text='';state.img=null;state.conv=[];state.zip=null;state.enc='';state.stack=[...parentStack,file];
- const slot=$('#slot');slot.classList.remove('turn');void slot.offsetWidth;slot.classList.add('turn');
+ const slot=$('#slot');setLock('');slot.classList.remove('turn');void slot.offsetWidth;slot.classList.add('turn');
  $('#out').classList.remove('hide');$('#techSec').classList.remove('hide');if(AI)$('#aiSec').classList.remove('hide');
  $('#ans').textContent='';view.innerHTML='<div class="loading">מזהה את הקובץ…</div>';$('#warns').innerHTML='';$('#acts').innerHTML='';
  let head;try{head=new Uint8Array(await withTimeout(file.slice(0,4096).arrayBuffer(),10000))}catch(e){view.innerHTML='<p class="warn"><strong>לא הצלחתי לקרוא את הקובץ.</strong> ייתכן שהוא כבר לא זמין במכשיר. נסה לבחור אותו שוב מהקבצים.</p>';$('#fname').textContent=file.name||'';$('#fsub').textContent='';$('#bd').textContent='?';return}
@@ -426,7 +459,7 @@ async function open(file,parentStack=[]){
  header(file,d);tech(file,d,head);
  $('#out').scrollIntoView({behavior:'smooth',block:'start'});
  try{await (V[d.kind]||V.bin)(file,d)}catch(err){view.innerHTML=`<p class="warn"><strong>לא הצלחתי להציג את הקובץ.</strong> ${esc(err.message||err)}</p>`;await V.bin(file,d,true)}
- actions();remember(file,d);
+ actions();remember(file,d);if(!view.querySelector('.warn strong')||d.locked||d.kind==='mft')setLock(d.locked||d.kind==='mft'?'lockd':'ok');
 }
 function header(f,d){
  $('#bd').textContent=d.label.slice(0,6);$('#bd').style.setProperty('--c',COL[d.kind]||'#444');
@@ -436,6 +469,7 @@ function header(f,d){
  if(e&&exp&&!exp.includes(e))w.push(`<div class="warn"><strong>שים לב: הסיומת משקרת.</strong> השם אומר ‎.${esc(e)} אבל התוכן הוא בפועל ${esc(d.he)}. ${d.label==='EXE'?'זה סימן קלאסי לקובץ זדוני – אל תפתח אותו במחשב.':'מפתח פותח אותו לפי התוכן האמיתי.'}</div>`);
  else if(d.label==='EXE')w.push(`<div class="warn"><strong>זו תוכנה, לא מסמך.</strong> אם לא ציפית לקבל תוכנה – מחק אותה.</div>`);
  $('#warns').innerHTML=w.join('');
+ const si=SIGINFO.get(f);if(si){const d=document.createElement('div');d.className='warn';d.style.cssText=si.ok?'background:color-mix(in srgb,#2fbf62 12%,transparent);border-color:color-mix(in srgb,#2fbf62 50%,transparent)':'';const t=document.createElement('strong');t.style.color=si.ok?'#1f9d55':'';t.textContent=si.t;d.append(t);if(si.m){const m=document.createElement('div');m.dir='auto';m.style.marginTop='4px';m.textContent='הודעה מהשולח: '+si.m;d.append(m)}$('#warns').prepend(d)}
  const cr=$('#crumbs');cr.innerHTML='';
  if(state.stack.length>1)state.stack.forEach((s,i)=>{if(i<state.stack.length-1){const b=document.createElement('button');b.textContent=s.name;b.onclick=()=>open(s,state.stack.slice(0,i));cr.append(b,document.createTextNode(' ‹ '))}else{const x=document.createElement('bdi');x.textContent=s.name;cr.append(x)}});
 }
@@ -577,7 +611,7 @@ async function lockedZip(f){
    if(ents.length)await get(ents.find(x=>x.uncompressedSize>0)||ents[0]);
    const ul=document.createElement('ul');ul.className='list';
    ents.slice(0,500).forEach(en=>{const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('bdi'),s=document.createElement('small');n.textContent=en.filename;s.textContent=size(en.uncompressedSize||0);b.append(n,s);b.onclick=async()=>{try{open(mk(await get(en),en.filename.split('/').pop()),state.stack)}catch(x){toast('לא הצלחתי לפתוח את הקובץ הזה')}};li.append(b);ul.append(li)});
-   out.replaceChildren(ul);out.insertAdjacentHTML('afterbegin',`<p class="note">✓ הסיסמה נכונה · ${ents.length} קבצים. הקש על קובץ כדי לפתוח אותו.</p>`);
+   setLock('ok');out.replaceChildren(ul);out.insertAdjacentHTML('afterbegin',`<p class="note">✓ הסיסמה נכונה · ${ents.length} קבצים. הקש על קובץ כדי לפתוח אותו.</p>`);
    if(ents.length>1){const sb=document.createElement('button');sb.className='btn pri';sb.textContent='מיין את כל מה שבפנים לפי סוגים';sb.onclick=async()=>{sb.disabled=true;sb.textContent='מחלץ…';const arr=[];for(const en of ents)arr.push({f:mk(await get(en),en.filename.split('/').pop()),path:en.filename});sorter(arr,f.name)};out.prepend(sb)}
    if(ents.length===1)open(mk(await get(ents[0]),ents[0].filename.split('/').pop()),state.stack);
    state.text='קבצים בארכיון:\n'+ents.map(x=>x.filename).join('\n');
@@ -682,7 +716,7 @@ V.eml=async f=>{
 /* ---------- actions row (save / convert) ---------- */
 function actions(){
  const a=$('#acts');a.innerHTML='';const f=state.file,e=extOf(f.name);
- if(!['video','audio','bin','gzip'].includes(state.d?.kind)&&!(state.d?.kind==='zip'&&state.d?.locked)){const p=document.createElement('button');p.className='btn pri';p.textContent='הדפס';p.onclick=()=>printNow(p);a.append(p)}
+ if(!['video','audio','bin','gzip','mft'].includes(state.d?.kind)&&!(state.d?.kind==='zip'&&state.d?.locked)){const p=document.createElement('button');p.className='btn pri';p.textContent='הדפס';p.onclick=()=>printNow(p);a.append(p)}
  {const s=document.createElement('button');s.className='btn pri';s.textContent='שתף';s.onclick=()=>shareNow();a.append(s)}
  state.conv.forEach(c=>{const b=document.createElement('button');b.className='btn';b.textContent=c.l;b.onclick=async()=>{b.disabled=true;try{const[n,data]=await c.f();await saveFile(n,data)}catch(err){toast('ההמרה לא הצליחה')}b.disabled=false};a.append(b)});
  if(!DL||OKEXT.includes(e)){const b=document.createElement('button');b.className='btn';b.textContent=state.stack.length>1?'שמור את הקובץ הזה':'שמור עותק בשם אחר';b.onclick=()=>saveFile(f.name,f);a.append(b)}
@@ -720,6 +754,140 @@ async function ask(q){
  catch(e){if(e?.name==='AbortError')return;out.textContent=e?.code==='not_granted'?'צריך לאשר את הגישה ל-Claude כדי לשאול.':e?.code==='rate_limited'?'יותר מדי שאלות ברצף – נסה שוב בעוד רגע.':'לא הצלחתי לקבל תשובה כרגע.';if(e?.code==='not_granted')$('#aiSec').classList.add('hide')}
 }
 
+
+/* ---------- lock colour ---------- */
+function setLock(s,msg){const sl=$('#slot');sl.classList.remove('ok','lockd','pulse');if(s)sl.classList.add(s);$('#lockMsg').textContent=msg??(s==='ok'?'✓ פתוח':s==='lockd'?'נעול – צריך סיסמה או הרשאה':'')}
+function savedOk(){setLock('ok','✓ הקובץ נשמר');const sl=$('#slot');void sl.offsetWidth;sl.classList.add('pulse');const l=$('#rdylock');if(l)l.style.color='#2fbf62'}
+
+/* ---------- .mft secure format ----------
+   'MFT1' | u32 header length | header JSON | AES-256-GCM(payload)
+   payload = u32 meta length | meta JSON (real name, type, dates, note) | file bytes
+   header = { v, iv, r:[recipient stanzas], from:{n,e,s}, sig }
+   stanza pw: PBKDF2-SHA256 600k -> AES-GCM wraps the random 256-bit file key
+   stanza ec: ephemeral ECDH P-256 + HKDF-SHA256 -> AES-GCM wraps the file key
+   header (without sig) is the GCM additional data; sig = ECDSA P-256 over header + SHA-256(ciphertext) */
+const SUB=crypto.subtle,TE=new TextEncoder(),TD=new TextDecoder();
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const enc64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode.apply(null,a.subarray(i,i+32768));return btoa(s)};
+const dec64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const b64u=u=>enc64(u).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u=s=>dec64(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4));
+const cat8=(...a)=>{const o=new Uint8Array(a.reduce((s,x)=>s+x.length,0));let p=0;for(const x of a){o.set(x,p);p+=x.length}return o};
+const u32=n=>{const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,n);return b};
+const hex=u=>[...u].map(b=>b.toString(16).padStart(2,'0')).join('');
+const fpOf=async(e,s)=>hex(new Uint8Array(await SUB.digest('SHA-256',cat8(e,s))).slice(0,8)).toUpperCase().match(/.{4}/g).join('-');
+const idOf=async e=>hex(new Uint8Array(await SUB.digest('SHA-256',e)).slice(0,8));
+const EC={name:'ECDH',namedCurve:'P-256'},SG={name:'ECDSA',namedCurve:'P-256'};
+async function pwKey(pw,salt,it,use){const k=await SUB.importKey('raw',TE.encode(pw),'PBKDF2',false,['deriveKey']);return SUB.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,use)}
+async function ecKey(priv,pub,ep,rp,use){const bits=await SUB.deriveBits({name:'ECDH',public:pub},priv,256);const k=await SUB.importKey('raw',bits,'HKDF',false,['deriveKey']);return SUB.deriveKey({name:'HKDF',hash:'SHA-256',salt:cat8(ep,rp),info:TE.encode('mafteach/v1/ec')},k,{name:'AES-GCM',length:256},false,use)}
+const gcm=(iv,ad)=>ad?{name:'AES-GCM',iv,additionalData:ad}:{name:'AES-GCM',iv};
+
+/* personal key, kept in this browser */
+let kdbp;const kdb=()=>kdbp||(kdbp=new Promise((ok,no)=>{try{const r=indexedDB.open('mafteach-keys',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
+const kget=async k=>{const d=await kdb();return new Promise((ok,no)=>{const r=d.transaction('k').objectStore('k').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})};
+const kput=async(k,v)=>{const d=await kdb();return new Promise((ok,no)=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=()=>ok();t.onerror=()=>no(t.error)})};
+let ME=null;
+async function hydrate(r){const e=new Uint8Array(await SUB.exportKey('raw',r.ec.publicKey)),s=new Uint8Array(await SUB.exportKey('raw',r.sg.publicKey));return Object.assign({},r,{e,s,id:await idOf(e),fp:await fpOf(e,s)})}
+async function makeMe(name){const ec=await SUB.generateKey(EC,true,['deriveBits']),sg=await SUB.generateKey(SG,true,['sign','verify']),r={n:name,ec,sg,t:Date.now()};await kput('me',r);ME=await hydrate(r)}
+const contacts=()=>lsGet('mft.contacts',[]);
+const SITE='https://hurihaba-beep.github.io/mafteach/';
+const myCode=()=>'MFTC1.'+b64u(TE.encode(JSON.stringify({n:ME.n,e:enc64(ME.e),s:enc64(ME.s)})));
+async function parseCode(str){const m=/MFTC1\.([A-Za-z0-9_-]{40,})/.exec(str||'');if(!m)throw new Error('code');const j=JSON.parse(TD.decode(unb64u(m[1])));const e=dec64(j.e),s=dec64(j.s);await SUB.importKey('raw',e,EC,false,[]);await SUB.importKey('raw',s,SG,false,['verify']);return{n:String(j.n||'ללא שם').slice(0,60),e:j.e,s:j.s,id:await idOf(e),fp:await fpOf(e,s)}}
+
+async function mftEncrypt(file,o){
+ const fk=rnd(32),r=[];
+ if(o.pw){const salt=rnd(16),it=600000,v=rnd(12),kk=await pwKey(o.pw,salt,it,['encrypt']);r.push({t:'pw',s:enc64(salt),i:it,v:enc64(v),k:enc64(new Uint8Array(await SUB.encrypt(gcm(v),kk,fk)))})}
+ const to=[...(o.contacts||[])];if(o.self&&ME)to.push({e:enc64(ME.e),id:ME.id});
+ const seen=new Set();for(const c of to){if(seen.has(c.id))continue;seen.add(c.id);const rp=dec64(c.e),pub=await SUB.importKey('raw',rp,EC,false,[]),eph=await SUB.generateKey(EC,true,['deriveBits']),ep=new Uint8Array(await SUB.exportKey('raw',eph.publicKey)),kk=await ecKey(eph.privateKey,pub,ep,rp,['encrypt']),v=rnd(12);r.push({t:'ec',id:c.id,p:enc64(ep),v:enc64(v),k:enc64(new Uint8Array(await SUB.encrypt(gcm(v),kk,fk)))})}
+ const h0={v:1,iv:enc64(rnd(12)),r};if(ME)h0.from={n:ME.n,e:enc64(ME.e),s:enc64(ME.s)};
+ const hb=TE.encode(JSON.stringify(h0)),meta=TE.encode(JSON.stringify({n:file.name,t:file.type||'',c:new Date().toISOString(),x:o.expires||null,m:o.note||''}));
+ const key=await SUB.importKey('raw',fk,'AES-GCM',false,['encrypt']);
+ const ct=new Uint8Array(await SUB.encrypt(gcm(dec64(h0.iv),hb),key,cat8(u32(meta.length),meta,new Uint8Array(await file.arrayBuffer()))));
+ let hdr=h0;if(ME){const sig=new Uint8Array(await SUB.sign({name:'ECDSA',hash:'SHA-256'},ME.sg.privateKey,cat8(hb,new Uint8Array(await SUB.digest('SHA-256',ct)))));hdr=Object.assign({},h0,{sig:enc64(sig)})}
+ const hf=TE.encode(JSON.stringify(hdr));
+ return new Blob([TE.encode('MFT1'),u32(hf.length),hf,ct],{type:'application/octet-stream'});
+}
+async function mftParse(f){const u=new Uint8Array(await f.arrayBuffer());if(asc(u,0,4)!=='MFT1')throw new Error('לא קובץ ‎.mft');const n=new DataView(u.buffer,u.byteOffset).getUint32(4);if(n>1e6||8+n>u.length)throw new Error('הקובץ פגום');const h=JSON.parse(TD.decode(u.subarray(8,8+n)));const h0=Object.assign({},h);delete h0.sig;return{h,hb:TE.encode(JSON.stringify(h0)),ct:u.subarray(8+n)}}
+async function mftUnwrap(P,pw){
+ for(const s of P.h.r||[]){try{
+  if(s.t==='ec'&&ME&&s.id===ME.id){const ep=dec64(s.p),pub=await SUB.importKey('raw',ep,EC,false,[]),kk=await ecKey(ME.ec.privateKey,pub,ep,ME.e,['decrypt']);return new Uint8Array(await SUB.decrypt(gcm(dec64(s.v)),kk,dec64(s.k)))}
+  if(s.t==='pw'&&pw!=null){const kk=await pwKey(pw,dec64(s.s),Math.min(+s.i||600000,5e6),['decrypt']);return new Uint8Array(await SUB.decrypt(gcm(dec64(s.v)),kk,dec64(s.k)))}
+ }catch(e){}}
+ return null;
+}
+async function mftOpen(P,fk){const key=await SUB.importKey('raw',fk,'AES-GCM',false,['decrypt']);const inner=new Uint8Array(await SUB.decrypt(gcm(dec64(P.h.iv),P.hb),key,P.ct));const ml=new DataView(inner.buffer,inner.byteOffset).getUint32(0);return{meta:JSON.parse(TD.decode(inner.subarray(4,4+ml))),data:inner.slice(4+ml)}}
+async function mftSender(P){const f=P.h.from;if(!f)return{state:'none'};try{const e=dec64(f.e),s=dec64(f.s),pub=await SUB.importKey('raw',s,SG,false,['verify']);const ok=!!P.h.sig&&await SUB.verify({name:'ECDSA',hash:'SHA-256'},pub,dec64(P.h.sig),cat8(P.hb,new Uint8Array(await SUB.digest('SHA-256',P.ct))));const fp=await fpOf(e,s);const known=ME&&fp===ME.fp?'אתה':(contacts().find(c=>c.fp===fp)||{}).n;return{state:ok?'ok':'bad',n:String(f.n||''),fp,known}}catch(e){return{state:'bad',n:String(f.n||'')}}}
+
+V.mft=async f=>{
+ const P=await mftParse(f),snd=await mftSender(P),hasPw=(P.h.r||[]).some(s=>s.t==='pw'),forMe=ME&&(P.h.r||[]).some(s=>s.t==='ec'&&s.id===ME.id),nEc=(P.h.r||[]).filter(s=>s.t==='ec').length;
+ addTech([['הצפנה','AES-256-GCM'],['מי יכול לפתוח',[nEc?nEc+' אנשים לפי מפתח אישי':'',hasPw?'מי שיודע את הסיסמה':''].filter(Boolean).join(' + ')]]);
+ const box=document.createElement('div');box.style.display='grid';box.style.gap='10px';
+ const s=document.createElement('p');s.style.margin='0';
+ if(snd.state==='ok'){s.className='okline';s.textContent=`✓ חתום דיגיטלית על ידי ${snd.n}`+(snd.known?` – ${snd.known==='אתה'?'זה אתה':'איש קשר מוכר ("'+snd.known+'")'}`:'');if(!snd.known){const w=document.createElement('p');w.className='note';w.textContent=`השולח לא נמצא באנשי הקשר שלך. טביעת האצבע שלו: ${snd.fp} – אם אתה רוצה לוודא שזה באמת הוא, בקש ממנו לבדוק שזו טביעת האצבע שמופיעה אצלו.`;box.append(s,w)}else box.append(s)}
+ else if(snd.state==='bad'){s.className='badline';s.textContent='⚠ החתימה לא תקינה – ייתכן שהקובץ שונה אחרי שנשלח. היזהר.';box.append(s)}
+ else{s.className='note';s.textContent='הקובץ לא חתום – אין דרך לדעת מי שלח אותו.';box.append(s)}
+ const out=document.createElement('div');box.append(out);view.replaceChildren(box);
+ const reveal=async(fk,pw)=>{let r;try{r=await mftOpen(P,fk)}catch(e){out.innerHTML='<p class="warn"><strong>הקובץ פגום או ששונה.</strong> אי אפשר לפתוח אותו בבטחה.</p>';setLock('lockd','⚠ הקובץ פגום');return}
+  const m=r.meta;if(m.x&&new Date(m.x+'T23:59:59')<new Date()){out.innerHTML=`<p class="warn"><strong>פג התוקף של הקובץ ב-${esc(new Date(m.x).toLocaleDateString('he-IL'))}.</strong> השולח הגביל את הזמן שבו אפשר לפתוח אותו.</p>`;setLock('lockd','פג תוקף');return}
+  setLock('ok','✓ נפתח');
+  out.innerHTML='';if(m.m){const n=document.createElement('div');n.className='card';n.dir='auto';const b=document.createElement('b');b.textContent='הודעה: ';n.append(b,document.createTextNode(m.m));out.append(n)}
+  const info=document.createElement('p');info.className='note';info.textContent=`בפנים: ${m.n} · ${size(r.data.length)}`+(m.x?` · בתוקף עד ${new Date(m.x).toLocaleDateString('he-IL')}`:'');out.append(info);
+  const child=new File([r.data],m.n||'file',{type:m.t||''});SECRET.set(child,pw||true);SIGINFO.set(child,{ok:snd.state==='ok',t:'🔒 נפתח מקובץ מאובטח · '+(snd.state==='ok'?s.textContent.replace(/^✓ /,'✓ '):snd.state==='bad'?'⚠ החתימה לא תקינה':'לא חתום'),m:m.m||''});
+  if(m.t==='application/x-mafteach-identity'){const b=document.createElement('button');b.className='btn pri';b.textContent='שחזר את המפתח האישי מהגיבוי';b.onclick=()=>restoreKey(r.data);out.append(b);return}
+  const stk=state.stack,b=document.createElement('button');b.className='btn pri';b.textContent='פתח את הקובץ';b.onclick=()=>open(child,stk);out.append(b);setTimeout(()=>open(child,stk),0)};
+ if(forMe){out.innerHTML='<div class="loading">פותח עם המפתח האישי שלך…</div>';const fk=await mftUnwrap(P,null);if(fk)return reveal(fk)}
+ if(hasPw){out.innerHTML=`<p style="margin:0">${forMe?'':'הקובץ נעול. '}הקלד את הסיסמה שקיבלת מהשולח.</p><form class="qrow" id="mpf"><input id="mpw" type="password" autocomplete="off" placeholder="סיסמה" dir="ltr"><button class="btn pri">פתח</button></form><p id="mpo"></p>`;
+  $('#mpf').onsubmit=async e=>{e.preventDefault();const pw=$('#mpw').value;if(!pw)return;$('#mpo').innerHTML='<span class="loading">בודק…</span>';const fk=await mftUnwrap(P,pw);if(!fk){$('#mpo').innerHTML='<span class="badline">הסיסמה שגויה. נסה שוב.</span>';return}$('#mpo').textContent='';reveal(fk,pw)};return}
+ out.innerHTML=`<p class="warn"><strong>הקובץ הזה הוצפן עבור אנשים אחרים.</strong> רק מי שהשולח בחר יכול לפתוח אותו.${ME?'':' אם הוא נשלח אליך – צור קודם את המפתח האישי שלך (בחלק "קבצים מאובטחים") ושלח לשולח את הכרטיס שלך.'}</p>`;
+};
+
+/* vault UI */
+function vrow(...els){const d=document.createElement('div');d.className='vrow';d.append(...els);return d}
+function mkBtn(t,fn,pri){const b=document.createElement('button');b.type='button';b.className='btn'+(pri?' pri':'');b.textContent=t;b.onclick=fn;return b}
+function renderVault(){
+ const V=$('#vaultBody');if(!V)return;V.replaceChildren();
+ const intro=document.createElement('p');intro.style.margin='0';intro.textContent='קובץ ‎.mft הוא פורמט ההצפנה של מפתח: רק מי שאתה בוחר יכול לפתוח אותו, הקובץ חתום בשמך כך שהנמען יודע שהוא באמת ממך, ושם הקובץ האמיתי מוסתר. אפשר לנעול בסיסמה, או – בלי שום סיסמה – לשלוח לאנשי קשר: הקובץ ייפתח רק אצלם.';V.append(intro);
+ if(!ME){const i=document.createElement('input');i.className='vin';i.placeholder='השם שיופיע לאחרים, למשל: גיא';i.dir='auto';
+  V.append(vrow(i,mkBtn('צור את המפתח האישי שלי',async()=>{const n=cleanName(i.value);if(!n){toast('כתוב שם');i.focus();return}try{await makeMe(n);renderVault();toast('✓ המפתח האישי נוצר')}catch(e){toast('לא הצלחתי ליצור מפתח בדפדפן הזה')}},true)));
+  const n=document.createElement('p');n.className='note';n.textContent='המפתח נוצר ונשמר רק במכשיר הזה. הוא לא נשלח לשום מקום.';V.append(n);return}
+ const card=document.createElement('div');card.className='card';card.innerHTML='<h3></h3><p>טביעת האצבע שלך: <span class="fp"></span></p>';card.querySelector('h3').textContent='המפתח של '+ME.n;card.querySelector('.fp').textContent=ME.fp;V.append(card);
+ const link=SITE+'#c='+myCode();
+ V.append(vrow(
+  mkBtn('שתף את הכרטיס שלי',async()=>{const text=`זה הכרטיס שלי ב"מפתח" – כדי לשלוח לי קבצים מאובטחים, פתח את הקישור:\n${link}\n\nטביעת האצבע שלי: ${ME.fp}`;if(!inClaude()&&navigator.share){try{await navigator.share({text});return}catch(e){if(e?.name==='AbortError')return}}try{await navigator.clipboard.writeText(text);toast('הכרטיס הועתק – הדבק אותו בוואטסאפ או במייל')}catch(e){toast('לא הצלחתי להעתיק')}},true),
+  mkBtn('הצג קוד QR',async e=>{const q=$('#qr');if(q){q.remove();return}const d=document.createElement('div');d.id='qr';e.target.closest('.vrow').after(d);try{await script(CF+'qrcodejs/1.0.0/qrcode.min.js');new QRCode(d,{text:link,width:240,height:240,correctLevel:QRCode.CorrectLevel.L});d.insertAdjacentHTML('beforeend','<p style="color:#333;font-size:13px;margin:8px 0 0;text-align:center">סרקו במצלמה של הטלפון</p>')}catch(x){d.textContent='לא הצלחתי ליצור QR'}}),
+  mkBtn('גיבוי המפתח',()=>backupKey())));
+ const h=document.createElement('h3');h.style.cssText='margin:6px 0 0;font-size:16px';h.textContent='אנשי הקשר שלך';V.append(h);
+ const cs=contacts();if(!cs.length){const p=document.createElement('p');p.className='note';p.textContent='עדיין אין. בקש מחבר לשלוח לך את הכרטיס שלו (הוא נמצא אצלו בחלק הזה), ואז פתח את הקישור או הדבק אותו כאן.';V.append(p)}
+ cs.forEach(c=>{const r=document.createElement('div');r.className='ct';const a=document.createElement('div');const b=document.createElement('b');b.textContent=c.n;const s=document.createElement('small');s.className='fp';s.style.display='block';s.textContent=c.fp;a.append(b,s);r.append(a,mkBtn('הסר',()=>{lsSet('mft.contacts',contacts().filter(x=>x.id!==c.id));renderVault()}));V.append(r)});
+ const i=document.createElement('input');i.className='vin';i.placeholder='הדבק כאן כרטיס של איש קשר';i.dir='ltr';
+ V.append(vrow(i,mkBtn('הוסף',()=>addContact(i.value))));
+ const w=document.createElement('p');w.className='note';w.textContent='חשוב: המפתח שמור רק בדפדפן הזה. אם מוחקים את נתוני הדפדפן – הוא נמחק, ואי אפשר יהיה לפתוח קבצים שנשלחו אליך. לכן: התקן את מפתח במסך הבית ושמור "גיבוי המפתח" במקום בטוח.';V.append(w);
+}
+async function addContact(str,ask){
+ let c;try{c=await parseCode(str)}catch(e){toast('זה לא נראה כמו כרטיס של מפתח');return}
+ if(ME&&c.id===ME.id){toast('זה הכרטיס שלך');return}
+ if(ask){$('#vaultD').open=true;const V=$('#vaultBody'),bx=document.createElement('div');bx.className='card';bx.style.borderColor='var(--acc)';bx.innerHTML='<h3></h3><p>טביעת אצבע: <span class="fp"></span></p><p class="note">כדאי לוודא עם האדם שזו טביעת האצבע שמופיעה אצלו.</p>';bx.querySelector('h3').textContent='להוסיף את '+c.n+' לאנשי הקשר?';bx.querySelector('.fp').textContent=c.fp;bx.append(vrow(mkBtn('הוסף',()=>{save();bx.remove()},true),mkBtn('לא',()=>bx.remove())));V.prepend(bx);$('#vault').scrollIntoView({behavior:'smooth'});return}
+ save();
+ function save(){const cs=contacts().filter(x=>x.id!==c.id);cs.push(Object.assign(c,{t:Date.now()}));lsSet('mft.contacts',cs);renderVault();toast('✓ '+c.n+' נוסף לאנשי הקשר')}
+}
+async function backupKey(){
+ const V=$('#vaultBody'),bx=document.createElement('div');bx.className='mftbox';bx.innerHTML='<b>גיבוי המפתח האישי</b><p class="note" style="margin:0">הגיבוי יישמר כקובץ ‎.mft נעול. בחר סיסמה חזקה (לפחות 10 תווים) ואל תשכח אותה – בלעדיה אי אפשר לשחזר.</p>';
+ const i=document.createElement('input');i.className='vin';i.type='password';i.dir='ltr';i.placeholder='סיסמה לגיבוי';i.autocomplete='new-password';
+ bx.append(vrow(i,mkBtn('צור גיבוי',async()=>{if(i.value.length<10){toast('לפחות 10 תווים');return}
+  const j=JSON.stringify({n:ME.n,t:ME.t,ec:{pr:await SUB.exportKey('jwk',ME.ec.privateKey),pu:await SUB.exportKey('jwk',ME.ec.publicKey)},sg:{pr:await SUB.exportKey('jwk',ME.sg.privateKey),pu:await SUB.exportKey('jwk',ME.sg.publicKey)}});
+  const blob=await mftEncrypt(new File([j],'mafteach-key.json',{type:'application/x-mafteach-identity'}),{pw:i.value});bx.remove();deliver('מפתח - גיבוי מפתח אישי - '+cleanName(ME.n)+'.mft',blob)},true),mkBtn('ביטול',()=>bx.remove())));
+ V.append(bx);i.focus();
+}
+async function restoreKey(data,force){
+ try{const j=JSON.parse(TD.decode(data));
+  if(ME&&!force){const bx=document.createElement('div');bx.className='warn';bx.innerHTML='<strong>כבר יש מפתח אישי במכשיר הזה.</strong> שחזור יחליף אותו, וקבצים שנשלחו למפתח הנוכחי לא ייפתחו יותר. להמשיך?';bx.append(vrow(mkBtn('כן, שחזר',()=>{bx.remove();restoreKey(data,true)},true),mkBtn('ביטול',()=>bx.remove())));view.append(bx);return}
+  const r={n:j.n,t:j.t,ec:{privateKey:await SUB.importKey('jwk',j.ec.pr,EC,true,['deriveBits']),publicKey:await SUB.importKey('jwk',j.ec.pu,EC,true,[])},sg:{privateKey:await SUB.importKey('jwk',j.sg.pr,SG,true,['sign']),publicKey:await SUB.importKey('jwk',j.sg.pu,SG,true,['verify'])}};
+  await kput('me',r);ME=await hydrate(r);renderVault();toast('✓ המפתח האישי של '+ME.n+' שוחזר');setLock('ok','✓ המפתח שוחזר')}catch(e){toast('השחזור לא הצליח')}
+}
+(async()=>{try{const r=await kget('me');if(r)ME=await hydrate(r)}catch(e){}renderVault();
+ checkHash();addEventListener('hashchange',checkHash)})();
+function checkHash(){const m=/^#c=(MFTC1\.[A-Za-z0-9_-]+)/.exec(location.hash);if(m){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}addContact(m[1],true)}}
+
 /* ---------- recent files (on this device only) ---------- */
 let dbp;const db=()=>dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('mafteach',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
 const tx=async(m,fn)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('f',m),s=t.objectStore('f'),r=fn(s);t.oncomplete=()=>ok(r?.result);t.onerror=()=>no(t.error)})};
@@ -732,9 +900,9 @@ tx('readonly',s=>s.getAll()).then(a=>showRecent((a||[]).sort((x,y)=>y.t-x.t).sli
 $('#clr').onclick=async()=>{try{await tx('readwrite',s=>s.clear())}catch(e){}showRecent([])};
 
 /* ---------- folder sorter ---------- */
-const CATS=[['תמונות','image'],['סרטונים','video'],['שמע','audio'],['PDF','pdf'],['מסמכים','docx'],['גיליונות','xlsx'],['מצגות','pptx'],['ספרים','epub'],['מיילים','eml'],['אנשי קשר ויומן','text'],['כתוביות','text'],['קוד ונתונים','text'],['ארכיונים','zip'],['גופנים','font'],['תוכנות','bin'],['אחר','bin']];
+const CATS=[['מאובטחים (.mft)','mft'],['תמונות','image'],['סרטונים','video'],['שמע','audio'],['PDF','pdf'],['מסמכים','docx'],['גיליונות','xlsx'],['מצגות','pptx'],['ספרים','epub'],['מיילים','eml'],['אנשי קשר ויומן','text'],['כתוביות','text'],['קוד ונתונים','text'],['ארכיונים','zip'],['גופנים','font'],['תוכנות','bin'],['אחר','bin']];
 const ZEXT={docx:['docx','DOCX','מסמך Word'],xlsx:['xlsx','XLSX','גיליון Excel'],pptx:['pptx','PPTX','מצגת PowerPoint'],epub:['epub','EPUB','ספר אלקטרוני'],pages:['iwork','PAGES','מסמך Pages'],numbers:['iwork','NUMBERS','גיליון Numbers'],key:['iwork','KEY','מצגת Keynote'],odt:['odf','ODT','מסמך OpenDocument'],odp:['odf','ODP','מצגת OpenDocument'],ods:['xlsx','ODS','גיליון OpenDocument'],apk:['bin','APK','אפליקציה לאנדרואיד'],ipa:['bin','IPA','אפליקציית iOS']};
-function catOf(d){const L=d.label;
+function catOf(d){const L=d.label;if(d.kind==='mft')return'מאובטחים (.mft)';
  if(d.kind==='image'||L==='SVG'||L==='PSD')return'תמונות';if(d.kind==='video')return'סרטונים';if(d.kind==='audio')return'שמע';if(d.kind==='pdf')return'PDF';
  if(L==='PAGES'||L==='ODT'||d.kind==='docx'||d.kind==='rtf'||L==='TXT'||L==='MD'||(d.kind==='ole'&&L!=='XLS'&&L!=='PPT'))return'מסמכים';
  if(d.kind==='xlsx'||L==='NUMBERS'||L==='CSV'||L==='TSV'||L==='XLS')return'גיליונות';
@@ -790,7 +958,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-08.2';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-08.3';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='iphone';
