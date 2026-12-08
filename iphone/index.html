@@ -600,9 +600,14 @@ V.audio=async f=>{
  view.replaceChildren(cv,a);
  if(f.size<40e6)try{const ctx=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,44100);const buf=await ctx.decodeAudioData(await f.arrayBuffer());const ch=buf.getChannelData(0),W=cv.clientWidth,H=cv.clientHeight,r=devicePixelRatio||1;cv.width=W*r;cv.height=H*r;const x=cv.getContext('2d');x.scale(r,r);const n=Math.floor(W/4),step=Math.floor(ch.length/n);x.fillStyle=getComputedStyle(document.body).getPropertyValue('--acc')||'#1f4fff';for(let i=0;i<n;i++){let m=0;for(let j=0;j<step;j+=16)m=Math.max(m,Math.abs(ch[i*step+j]||0));const h=Math.max(2,m*H*.95);x.fillRect(W-(i*4+3),(H-h)/2,3,h)}}catch(e){cv.remove()}
 };
+/* PDF engine: pdf.js 4.10 (draws embedded Hebrew fonts such as Clalit's "David" correctly); falls back to 3.11 on very old browsers */
+let pdfjsReady=null;
+function loadPdfjs(){return pdfjsReady||(pdfjsReady=(async()=>{
+ const NEW='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
+ try{const wk=await import(NEW+'build/pdf.worker.min.mjs');globalThis.pdfjsWorker=wk;const lib=await import(NEW+'build/pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc=NEW+'build/pdf.worker.min.mjs';window.pdfjsLib=lib;return NEW}
+ catch(e){await need('pdf');pdfjsLib.GlobalWorkerOptions.workerSrc=LIBS.pdf[0];return'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/'}})())}
 V.pdf=async f=>{
- view.innerHTML='<div class="loading">טוען PDF…</div>';await need('pdf');pdfjsLib.GlobalWorkerOptions.workerSrc=LIBS.pdf[0];
- const PJ='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
+ view.innerHTML='<div class="loading">טוען PDF…</div>';const PJ=await loadPdfjs();
  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()),cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/',useSystemFonts:false,isEvalSupported:false,fontExtraProperties:true}).promise;
  addTech([['עמודים',doc.numPages]]);
  // 1. per page: is Hebrew text drawn with a font that is not really inside the PDF, or stored in an old encoding?
@@ -617,7 +622,7 @@ V.pdf=async f=>{
   pageInfo.set(p.pageNumber,r);return r};
  let anyFixed=false,MODE='auto';
  const more=document.createElement('button');more.className='btn';
- const box=document.createElement('div');box.className='pages';
+ const box=document.createElement('div');box.className='pages';box.dir='ltr';
  const top=document.createElement('div');top.className='pdfbar';
  const url=URL.createObjectURL(new Blob([f],{type:'application/pdf'}));
  const nat=document.createElement('a');nat.className='btn';nat.href=url;nat.target='_blank';nat.rel='noopener';
@@ -643,7 +648,7 @@ V.pdf=async f=>{
    const fs=fixStr(it);x.font=`${bold?700:400} ${fh*.9}px "Arial Hebrew", Arial, Rubik, "Noto Sans Hebrew", sans-serif`;x.fillStyle='#111';x.direction=fs.rtl?'rtl':'ltr';x.textAlign='left';x.textBaseline='alphabetic';
    const m=x.measureText(fs.s).width||1;x.save();x.translate(left,base);x.scale(Math.min(1.5,Math.max(.6,w/m)),1);x.fillText(fs.s,0,0);x.restore()}};
  let next=1;
- const draw=async k=>{for(let i=0;i<k&&next<=doc.numPages;i++,next++){const p=await doc.getPage(next),w=box.clientWidth||600,vp0=p.getViewport({scale:1}),sc=Math.min(4,Math.max(2,w/vp0.width*(devicePixelRatio||1)*1.5)),vp=p.getViewport({scale:sc}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.append(c);const cx=c.getContext('2d');
+ const draw=async k=>{for(let i=0;i<k&&next<=doc.numPages;i++,next++){const p=await doc.getPage(next),w=box.clientWidth||600,vp0=p.getViewport({scale:1}),sc=Math.min(4,Math.max(2,w/vp0.width*(devicePixelRatio||1)*1.5)),vp=p.getViewport({scale:sc}),c=document.createElement('canvas');c.dir='ltr';c.style.direction='ltr';c.width=vp.width;c.height=vp.height;box.append(c);const cx=c.getContext('2d');cx.direction='ltr';/* PDF glyphs are placed one by one: the page's right-to-left direction must not leak into the canvas */
    const info=await analyze(p),FIX=MODE==='auto'&&info.bad;if(info.bad&&!anyFixed){anyFixed=true;paintBar();setLock('ok','✓ נפתח – הכתב העברי תוקן')}
    if(FIX){cx.fillText=()=>{};cx.strokeText=()=>{}}/* fixed pages: draw everything except the broken letters */
    try{await p.render({canvasContext:cx,viewport:vp}).promise}finally{delete cx.fillText;delete cx.strokeText}
@@ -1354,7 +1359,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-08.16';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-08.17';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='iphone';
