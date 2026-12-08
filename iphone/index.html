@@ -1243,6 +1243,26 @@ const many=fs=>{fs=[...fs].filter(Boolean);if(!fs.length)return;SB=null;if(fs.le
 $('#pick').onchange=e=>{many(e.target.files);e.target.value=''};
 $('#pickMany').onchange=$('#pickMany2').onchange=e=>{const fs=[...e.target.files],isDir=e.target.id==='pickMany';e.target.value='';pickedForSort(fs,isDir)};
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+function choiceDlg(title,intro,choices){
+ const bg=document.createElement('div');bg.className='svbg';const d=document.createElement('div');d.className='sv';d.setAttribute('role','dialog');
+ const h3=document.createElement('h3');h3.textContent=title;d.append(h3);if(intro){const p=document.createElement('p');p.style.margin='0';p.textContent=intro;d.append(p)}
+ const close=()=>bg.remove();
+ choices.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='btn'+(c.main?' pri':'');b.style.cssText='width:100%;min-height:56px;display:grid;justify-items:start;text-align:start;gap:2px;padding:10px 14px';const t=document.createElement('b');t.textContent=c.label;b.append(t);if(c.hint){const s=document.createElement('small');s.style.cssText='font-weight:400;opacity:.8';s.textContent=c.hint;b.append(s)}b.onclick=()=>{close();c.fn()};d.append(b)});
+ d.append(mkBtn('ביטול',close));bg.append(d);bg.onclick=e=>{if(e.target===bg)close()};document.body.append(bg);
+}
+let pickWatch=null;
+function watchPick(input){
+ // iPhone sometimes closes the folder picker without telling the page anything – notice that and help
+ let got=false;const onChange=()=>{got=true};input.addEventListener('change',onChange,{once:true});
+ const back=()=>{if(document.visibilityState!=='visible')return;clearTimeout(pickWatch);pickWatch=setTimeout(()=>{input.removeEventListener('change',onChange);if(!got)folderHelp('none')},2500);removeEventListener('focus',back);document.removeEventListener('visibilitychange',back)};
+ setTimeout(()=>{addEventListener('focus',back);document.addEventListener('visibilitychange',back)},400);
+}
+if(IOS){const lab=$('#pickMany').closest('label');$('#pickMany').style.pointerEvents='none';$('#pickMany').tabIndex=-1;lab.setAttribute('role','button');lab.tabIndex=0;
+ const ask=e=>{if(e.target===$('#pickMany'))return;e.preventDefault();choiceDlg('מיון תיקייה שלמה באייפון','באייפון בחירת תיקייה לא תמיד עובדת. בחר דרך:',[
+  {label:'בחר את קובץ ה-ZIP של התיקייה',hint:'הכי בטוח. קודם, באפליקציית "קבצים": לחיצה ארוכה על התיקייה ← "דחוס"',main:true,fn:()=>$('#pickMany2').click()},
+  {label:'בחר כמה קבצים מתוך התיקייה',hint:'בתוך התיקייה לחץ "בחר" למעלה, סמן קבצים ← "פתיחה"',fn:()=>$('#pickMany2').click()},
+  {label:'נסה לבחור תיקייה',hint:'עובד רק ב-iOS 18.4 ומעלה, ורק כשהקבצים כבר הורדו מ-iCloud',fn:()=>{watchPick($('#pickMany'));$('#pickMany').click()}}])};
+ lab.addEventListener('click',ask);lab.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')ask(e)})}
 async function pickedForSort(fs,isDir){
  const title=fs[0]?.webkitRelativePath?fs[0].webkitRelativePath.split('/')[0]:'';
  if(!fs.length){if(isDir)return folderHelp('none');return}
@@ -1292,7 +1312,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-08.10';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-08.11';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='iphone';
