@@ -239,7 +239,7 @@ footer ol{padding-inline-start:20px;margin:6px 0}
 <div class="svbg hide" id="rdybg"><div class="sv" role="dialog" aria-labelledby="rdyh">
  <h3 id="rdyh">הקובץ מוכן</h3>
  <p style="margin:0;overflow-wrap:anywhere"><b id="rdyn" dir="auto"></b> <span id="rdys" style="color:var(--mut);font-size:14px;white-space:nowrap"></span></p>
- <div class="acts" style="margin:0"><button class="btn pri" id="rdygo" style="font-size:17px;min-height:50px;padding:0 22px">שמור עכשיו</button><button class="btn" id="rdyx">סגור</button></div>
+ <div class="acts" style="margin:0"><button class="btn pri" id="rdygo" style="font-size:17px;min-height:50px;padding:0 22px">שמור עכשיו</button><button class="btn hide" id="rdyshare">שתף</button><button class="btn" id="rdyx">סגור</button></div>
  <p id="rdymsg" style="margin:0;font-size:15px" role="status"></p>
  <p class="svprev">לא קרה כלום? <a id="rdylink" href="#">לחץ כאן להורדה ישירה</a></p>
 </div></div>
@@ -304,6 +304,14 @@ async function printNow(btn){
  catch(e){toast('ההדפסה לא הצליחה')}
  btn.textContent=old;btn.disabled=false;
 }
+async function shareNow(){
+ const f=state.file;if(!f)return;
+ if(state.pw){toast('הקובץ היה נעול – בחר אם לנעול אותו לפני השיתוף');return saveFile(f.name,f)}
+ const file=new File([f],f.name||'file',{type:MIME[extOf(f.name)]||f.type||'application/octet-stream'});
+ if(!inClaude()&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:f.name})}catch(e){if(e?.name!=='AbortError')toast('השיתוף לא הצליח')}return}
+ if(DL){try{await DL.save({filename:f.name,data:f});if(!mobile())toast('הקובץ נשמר – אפשר לצרף אותו לוואטסאפ או למייל')}catch(e){toast(e?.code==='declined'?'בוטל':e?.code==='rejected_extension'?'אי אפשר לשתף מכאן קובץ מהסוג הזה – פתח את מפתח דרך הקישור':'השיתוף לא הצליח')}return}
+ deliver(f.name,f);$('#rdyh').textContent='שיתוף';$('#rdymsg').textContent='הדפדפן הזה לא תומך בשיתוף ישיר. הורד את הקובץ וצרף אותו לוואטסאפ או למייל.';
+}
 function printHelp(){
  const bg=$('#rdybg');$('#rdyh').textContent='הדפסה';$('#rdyn').textContent='בתוך אפליקציית Claude אי אפשר להדפיס ישירות.';$('#rdys').textContent='';
  $('#rdymsg').innerHTML='שתי דרכים פשוטות:<br>1. לחץ "שמור / הדפס" – בתפריט שנפתח בחר <b>"הדפס"</b>.<br>2. או פתח את מפתח דרך הקישור <span dir="ltr">hurihaba-beep.github.io/mafteach</span> – שם כפתור "הדפס" מדפיס ישר.';
@@ -328,7 +336,9 @@ function deliver(name,data){
  const share=!DL&&mobile()&&navigator.canShare?.({files:[file]});
  go.textContent=DL?'שמור עכשיו':share?'שמור / שתף':'הורד עכשיו';
  try{URL.revokeObjectURL(lnk.href)}catch(e){}lnk.href=URL.createObjectURL(file);lnk.download=name;lnk.parentElement.classList.toggle('hide',!!DL);
- const close=()=>bg.classList.add('hide');
+ const sh=$('#rdyshare');sh.classList.toggle('hide',!(!DL&&!share&&navigator.canShare?.({files:[file]})));
+ sh.onclick=async()=>{try{await navigator.share({files:[file],title:name})}catch(e){if(e?.name!=='AbortError')msg.textContent='השיתוף לא הצליח.'}};
+ const close=()=>{bg.classList.add('hide');$('#rdyh').textContent='הקובץ מוכן'};
  go.onclick=async()=>{msg.textContent='';
   try{
    if(DL){await DL.save({filename:name,data:blob});msg.textContent='✓ נשמר';setTimeout(close,1200)}
@@ -673,6 +683,7 @@ V.eml=async f=>{
 function actions(){
  const a=$('#acts');a.innerHTML='';const f=state.file,e=extOf(f.name);
  if(!['video','audio','bin','gzip'].includes(state.d?.kind)&&!(state.d?.kind==='zip'&&state.d?.locked)){const p=document.createElement('button');p.className='btn pri';p.textContent='הדפס';p.onclick=()=>printNow(p);a.append(p)}
+ {const s=document.createElement('button');s.className='btn pri';s.textContent='שתף';s.onclick=()=>shareNow();a.append(s)}
  state.conv.forEach(c=>{const b=document.createElement('button');b.className='btn';b.textContent=c.l;b.onclick=async()=>{b.disabled=true;try{const[n,data]=await c.f();await saveFile(n,data)}catch(err){toast('ההמרה לא הצליחה')}b.disabled=false};a.append(b)});
  if(!DL||OKEXT.includes(e)){const b=document.createElement('button');b.className='btn';b.textContent=state.stack.length>1?'שמור את הקובץ הזה':'שמור עותק בשם אחר';b.onclick=()=>saveFile(f.name,f);a.append(b)}
  const o=document.createElement('button');o.className='btn pri';o.textContent='פתח קובץ אחר';o.onclick=()=>$('#pick').click();a.append(o);
@@ -779,11 +790,12 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-08.1';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-08.2';$('#ghv').textContent='גרסה '+APPV;
+if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='iphone';
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
-if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js',{scope:'../',updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 let bip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;const b=$('#inst');b.textContent='התקן כאפליקציה';b.classList.remove('hide');b.onclick=async()=>{bip.prompt();const r=await bip.userChoice;if(r.outcome==='accepted')b.classList.add('hide')}});
 if(!standalone&&DEVICE==='iphone'){const b=$('#inst');b.textContent='איך מתקינים?';b.classList.remove('hide');b.onclick=()=>$('#howto').scrollIntoView({behavior:'smooth'})}
 }
