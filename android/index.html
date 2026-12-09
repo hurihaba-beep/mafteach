@@ -11,7 +11,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>מפתח – פותח כל קובץ</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="../icon-192.png"><link rel="apple-touch-icon" href="../apple-touch-icon.png"><meta name="theme-color" content="#f2c230"><meta name="apple-mobile-web-app-title" content="מפתח"><meta name="description" content="פותח כל קובץ, מזהה מה הוא באמת וממיין תיקיות לפי סוגים.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="../icon-192.png"><link rel="apple-touch-icon" href="../apple-touch-icon.png"><meta name="theme-color" content="#f2c230"><meta name="apple-mobile-web-app-title" content="מפתח"><meta name="description" content="מפתח – אפליקציה חינמית בעברית שפותחת כל קובץ (PDF, Word, Excel, HEIC, ZIP ועוד), ממירה בין PDF, Word, Excel ו-JPG, סורקת מסמכים, מאחדת קבצים ל-PDF, מוצאת כפילויות וממיינת תיקיות. בלי הרשמה, והקבצים לא יוצאים מהמכשיר."><meta name="keywords" content="פתיחת קבצים, המרת PDF ל-Word, המרת PDF לאקסל, המרת Word ל-PDF, המרת תמונה ל-PDF, סורק מסמכים, איחוד PDF, פיצול PDF, פתיחת HEIC, פותח קבצים, ממיר קבצים חינם, מחיקת כפילויות, מפתח"><link rel="canonical" href="https://hurihaba-beep.github.io/mafteach/android/"><meta property="og:type" content="website"><meta property="og:site_name" content="מפתח"><meta property="og:locale" content="he_IL"><meta property="og:title" content="מפתח – פותח וממיר כל קובץ, חינם"><meta property="og:description" content="פותח כל קובץ, ממיר בין PDF, Word, Excel ותמונות, סורק מסמכים וממיין תיקיות. בלי הרשמה – הקבצים לא יוצאים מהטלפון."><meta property="og:url" content="https://hurihaba-beep.github.io/mafteach/android/"><meta property="og:image" content="https://hurihaba-beep.github.io/mafteach/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://hurihaba-beep.github.io/mafteach/og.png"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "מפתח", "alternateName": "Mafteach", "description": "מפתח – אפליקציה חינמית בעברית שפותחת כל קובץ (PDF, Word, Excel, HEIC, ZIP ועוד), ממירה בין PDF, Word, Excel ו-JPG, סורקת מסמכים, מאחדת קבצים ל-PDF, מוצאת כפילויות וממיינת תיקיות. בלי הרשמה, והקבצים לא יוצאים מהמכשיר.", "url": "https://hurihaba-beep.github.io/mafteach/", "applicationCategory": "UtilitiesApplication", "operatingSystem": "iOS, Android, Windows, macOS", "inLanguage": "he", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "ILS"}, "author": {"@type": "Person", "name": "גיא חורי"}, "image": "https://hurihaba-beep.github.io/mafteach/og.png"}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -94,7 +94,7 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 </style>
 <header class="band">
  <div class="wrap">
-  <div class="top"><h1>מפתח</h1><button class="btn hide" id="inst" style="background:var(--dk);color:#fff;border-color:var(--dk)">התקן כאפליקציה במחשב</button></div>
+  <div class="top"><h1>מפתח</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="shareApp" type="button" style="background:#fff8;border-color:#1615124d;color:var(--dk)">↗ שתף את מפתח עם חבר</button><button class="btn hide" id="inst" style="background:var(--dk);color:#fff;border-color:var(--dk)">התקן כאפליקציה במחשב</button></div></div>
   <p class="tag">שים כאן קובץ – כל קובץ. מפתח מזהה מה הוא באמת לפי התוכן שלו, ופותח אותו בדרך הנכונה.</p>
   <label class="slot" id="slot">
    <input type="file" id="pick" multiple aria-label="בחר קבצים">
@@ -1536,6 +1536,20 @@ async function pickDirForClean(){
 /* ---------- input: pick, drop, paste ---------- */
 const many=fs=>{fs=[...fs].filter(Boolean);if(!fs.length)return;SB=null;if(fs.length===1){$('#sorter').classList.add('hide');return open(fs[0])}sorter(fs.map(f=>({f,path:f.webkitRelativePath||f.name})),fs[0].webkitRelativePath?fs[0].webkitRelativePath.split('/')[0]:'')};
 $('#pick').onchange=e=>{many(e.target.files);e.target.value=''};
+
+/* ---------- share the app itself: QR, WhatsApp, link ---------- */
+const APPURL='https://hurihaba-beep.github.io/mafteach/',APPMSG='מפתח – אפליקציה חינמית שפותחת כל קובץ, ממירה בין PDF, Word, Excel ותמונות, סורקת מסמכים וממיינת תיקיות. בלי הרשמה, הקבצים לא יוצאים מהטלפון:';
+const QRSVG=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="segno" role="img" aria-label="קוד QR לקישור של מפתח" width="200" height="200"><path fill="#fff" d="M0 0h33v33h-33z"/><path class="qrline" stroke="#161512" d="M2 2.5h7m2 0h1m1 0h1m2 0h2m2 0h2m2 0h7m-29 1h1m5 0h1m2 0h1m2 0h1m1 0h3m1 0h1m3 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m3 0h3m1 0h1m2 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m4 0h3m1 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m1 0h7m1 0h1m1 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m1 0h1m1 0h1m1 0h4m3 0h2m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-20 1h1m1 0h1m2 0h1m2 0h2m-19 1h1m2 0h1m1 0h2m1 0h1m4 0h2m1 0h1m3 0h2m1 0h1m-22 1h3m4 0h2m2 0h1m2 0h3m1 0h3m2 0h1m2 0h1m-29 1h3m3 0h7m1 0h1m1 0h1m2 0h1m2 0h6m-28 1h3m1 0h2m2 0h1m2 0h1m1 0h1m1 0h1m3 0h1m1 0h1m2 0h1m1 0h2m-28 1h2m2 0h3m1 0h3m1 0h2m2 0h2m2 0h3m2 0h1m1 0h2m-29 1h1m1 0h2m1 0h1m1 0h1m1 0h2m2 0h1m5 0h3m-21 1h7m3 0h2m4 0h2m1 0h1m1 0h2m1 0h4m-24 1h1m1 0h5m1 0h1m1 0h3m1 0h2m2 0h1m1 0h1m1 0h1m-28 1h1m3 0h3m3 0h1m3 0h2m1 0h1m1 0h3m1 0h1m3 0h1m-27 1h2m1 0h1m3 0h1m2 0h1m2 0h1m1 0h1m1 0h1m2 0h3m1 0h1m2 0h1m-29 1h1m1 0h1m1 0h1m1 0h2m3 0h3m6 0h1m1 0h3m2 0h2m-26 1h3m2 0h1m5 0h1m2 0h3m1 0h1m5 0h2m-29 1h1m2 0h4m2 0h4m2 0h2m3 0h5m1 0h1m-19 1h2m1 0h1m1 0h1m3 0h1m1 0h2m3 0h1m1 0h3m-29 1h7m3 0h2m1 0h2m1 0h3m1 0h1m1 0h1m1 0h1m2 0h1m-28 1h1m5 0h1m1 0h1m2 0h4m1 0h1m3 0h1m3 0h3m-27 1h1m1 0h3m1 0h1m2 0h1m1 0h2m1 0h5m1 0h5m-25 1h1m1 0h3m1 0h1m1 0h2m1 0h3m5 0h1m2 0h1m1 0h4m-28 1h1m1 0h3m1 0h1m2 0h1m3 0h1m5 0h2m3 0h3m1 0h1m-29 1h1m5 0h1m3 0h1m2 0h3m1 0h1m1 0h3m1 0h1m3 0h1m-28 1h7m1 0h1m2 0h1m3 0h1m1 0h1m1 0h3m3 0h1m1 0h1"/></svg>
+`;
+$('#shareApp').onclick=()=>{
+ const bg=document.createElement('div');bg.className='svbg';const d=document.createElement('div');d.className='sv';d.setAttribute('role','dialog');
+ d.innerHTML=`<h3 style="margin:0">שתף את מפתח</h3><p style="margin:0">חבר יכול לסרוק את הקוד במצלמה של הטלפון שלו – והקישור ייפתח אוטומטית בגרסה שמתאימה למכשיר שלו (אייפון, אנדרואיד או מחשב).</p><div style="display:grid;place-items:center;background:#fff;border-radius:16px;padding:12px">${QRSVG}</div><p class="note" style="margin:0;text-align:center" dir="ltr">${APPURL}</p>`;
+ const close=()=>bg.remove();
+ const wa=document.createElement('a');wa.className='btn pri';wa.style.cssText='background:#1f9d55;border-color:#1f9d55;text-align:center;text-decoration:none;color:#fff';wa.target='_blank';wa.rel='noopener';wa.href='https://wa.me/?text='+encodeURIComponent(APPMSG+'\n'+APPURL);wa.textContent='שלח בוואטסאפ';
+ const cp=mkBtn('העתק קישור',async()=>{try{await navigator.clipboard.writeText(APPMSG+'\n'+APPURL);cp.textContent='✓ הועתק – הדבק בכל מקום'}catch(e){cp.textContent=APPURL}});
+ d.append(wa,cp);
+ if(navigator.share&&!inClaude())d.append(mkBtn('שתף בדרך אחרת (מייל, הודעה…)',async()=>{try{await navigator.share({title:'מפתח',text:APPMSG,url:APPURL})}catch(e){}}));
+ d.append(mkBtn('סגור',close));bg.append(d);bg.onclick=e=>{if(e.target===bg)close()};document.body.append(bg)};
 $('#scanIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)scanAdd(f)};
 $('#mergeIn').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)mergeDlg(fs)};
 $('#pickMany').onchange=$('#pickMany2').onchange=e=>{const fs=[...e.target.files],isDir=e.target.id==='pickMany';e.target.value='';pickedForSort(fs,isDir)};
@@ -1604,7 +1618,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-09.5';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-09.6';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='android';

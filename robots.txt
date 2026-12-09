@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://hurihaba-beep.github.io/mafteach/sitemap.xml
