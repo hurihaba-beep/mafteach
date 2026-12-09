@@ -1249,9 +1249,9 @@ async function deleteHelp(){
  const byDir={};list.forEach(x=>{const d=x.path.includes('/')?x.path.replace(/\/[^\/]+$/,''):'(התיקייה שבחרת)';(byDir[d]=byDir[d]||[]).push(x.f.name)});
  const and=/Android/i.test(navigator.userAgent);
  const steps=IOS?['באייפון אתרים ואפליקציות רשת לא יכולים למחוק קבצים, אז המחיקה נעשית באפליקציית "קבצים". זה לוקח דקה:','',
-  '1. פתח את אפליקציית "קבצים" והיכנס לתיקייה (מופיעה למטה).','2. לחץ על ⋯ למעלה ← "בחר".','3. סמן את הקבצים שברשימה למטה.','4. לחץ על סמל הפח 🗑 למטה.','','אם טעית – הקבצים נשמרים 30 יום ב"נמחקו לאחרונה" ואפשר לשחזר.']
+  'הדרך הכי קלה – חיפוש לפי שם:','1. פתח את אפליקציית "קבצים" ← לשונית "עיון" (למטה).','2. בשורת החיפוש למעלה כתוב את שם הקובץ (מהרשימה למטה).','3. לחיצה ארוכה על הקובץ שנמצא ← "מחק".','4. חזור על זה לכל קובץ ברשימה.','','לא מוצא? התיקייה "Documents" נמצאת בדרך כלל ב: "עיון" ← iCloud Drive ← Documents.','','אם טעית – הקבצים נשמרים 30 יום ב"נמחקו לאחרונה" ואפשר לשחזר.']
  :and?['באנדרואיד אפליקציות רשת לא יכולות למחוק קבצים, אז המחיקה נעשית באפליקציית "הקבצים שלי". זה לוקח דקה:','',
-  '1. פתח את "הקבצים שלי" והיכנס לתיקייה (מופיעה למטה).','2. לחיצה ארוכה על הקובץ הראשון – הוא מסומן.','3. סמן גם את שאר הקבצים שברשימה למטה.','4. לחץ "מחק" ← "העבר לסל המחזור".','','אם טעית – אפשר לשחזר מ"סל המחזור".']
+  'הדרך הכי קלה – חיפוש לפי שם:','1. פתח את "הקבצים שלי" ← סמל הזכוכית המגדלת 🔍 למעלה.','2. כתוב את שם הקובץ (מהרשימה למטה).','3. לחיצה ארוכה על הקובץ שנמצא ← "מחק" ← "העבר לסל המחזור".','4. חזור על זה לכל קובץ ברשימה.','','אם טעית – אפשר לשחזר מ"סל המחזור".']
  :['כדי למחוק ישירות מהמחשב: פתח את התיקייה דרך הכפתור "מיין ונקה תיקייה במחשב" (ב-Chrome או Edge) – שם יש כפתור מחיקה.','','או ידנית, בסייר הקבצים: היכנס לתיקייה ומחק את הקבצים שברשימה למטה.'];
  const lines=[...steps,'','── הקבצים למחיקה ──'];Object.entries(byDir).forEach(([d,ns])=>{lines.push('','📁 '+d);ns.forEach(n=>lines.push('   • '+n))});
  lines.push('','(הרשימה גם הועתקה – אפשר להדביק אותה בהערות כדי לעבור עליה.)');
@@ -1376,7 +1376,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-09.1';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-09.2';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='computer';
