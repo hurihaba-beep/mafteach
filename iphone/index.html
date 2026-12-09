@@ -1139,6 +1139,12 @@ async function sorter(items,title,canDelete){
  $('#sTitle').textContent='ממיין…';$('#bars').innerHTML='';$('#groups').innerHTML='';$('#sActs').innerHTML='';$('#sWarn').innerHTML='';$('#sSel').innerHTML='';
  for(let i=0;i<items.length;i++){const it=items[i];it.d=await classify(it.f);it.cat=catOf(it.d);if(i%25===0)$('#sSub').textContent=`סורק ${i+1} מתוך ${items.length}…`}
  for(let i=0;i<items.length;i++){const it=items[i];if(it.f.size>200e6||!crypto.subtle)continue;it.hk=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await it.f.arrayBuffer()))].slice(0,16).join('.')+'|'+it.f.size;if(i%25===0)$('#sSub').textContent=`מחפש כפילויות ${i+1} מתוך ${items.length}…`}
+ const pdfs=items.filter(it=>it.d.kind==='pdf'&&it.f.size<40e6);
+ if(pdfs.length){try{await loadPdfjs();for(let i=0;i<pdfs.length;i++){const it=pdfs[i];$('#sSub').textContent=`משווה תוכן של מסמכים ${i+1} מתוך ${pdfs.length}…`;
+  try{const doc=await pdfjsLib.getDocument({data:new Uint8Array(await it.f.arrayBuffer()),isEvalSupported:false}).promise;let t='';
+   for(let n=1;n<=Math.min(doc.numPages,5);n++){const c=await (await doc.getPage(n)).getTextContent();t+=c.items.map(x=>x.str).join('')}
+   t=t.replace(/\s+/g,'');if(t.length>=40){let a=0x811c9dc5;for(let k=0;k<t.length;k++){a^=t.charCodeAt(k);a=Math.imul(a,16777619)}it.hk='T'+doc.numPages+':'+t.length+':'+(a>>>0).toString(36);it.sameText=true}
+   doc.destroy()}catch(e){}}}catch(e){}}
  const imgs=items.filter(it=>it.d.kind==='image'&&/JPEG|PNG|WebP|GIF|BMP|HEIC|AVIF|TIFF/.test(it.d.label)&&it.f.size<60e6);
  for(let i=0;i<imgs.length;i++){imgs[i].ph=await phash(imgs[i].f);if(i%10===0)$('#sSub').textContent=`משווה תמונות ${i+1} מתוך ${imgs.length}…`}
  await fileDates(items,!!canDelete);
@@ -1212,7 +1218,7 @@ function renderSort(){
   const b=document.createElement('button'),w=document.createElement('span'),n=document.createElement('bdi'),p=document.createElement('small'),s=document.createElement('small');
   n.textContent=it.f.name;p.className='p';p.textContent=it.path.includes('/')?it.path.replace(/[^/]+$/,''):'';w.append(n);
   if(it.sg!=null){const bd=document.createElement('span');bd.className='dupb sim';bd.style.borderColor=bd.style.color=DUPC[(it.sg+5)%DUPC.length];bd.textContent=(it.sk?'הכי איכותית':'עותק חלש')+' · דומה #'+(it.sg+1);bd.title='נראית כמו: '+ss[it.sg].filter(x=>x!==it).map(x=>x.path).join(', ');w.append(bd)}
-  if(it.dg!=null){const bd=document.createElement('span');bd.className='dupb';bd.style.background=DUPC[it.dg%DUPC.length];bd.textContent=(it.dup?'כפילות':'מקור')+' · זהה #'+(it.dg+1);bd.title='זהה לגמרי ל: '+gs[it.dg].filter(x=>x!==it).map(x=>x.path).join(', ');w.append(bd)}
+  if(it.dg!=null){const bd=document.createElement('span');bd.className='dupb';bd.style.background=DUPC[it.dg%DUPC.length];bd.textContent=(it.dup?'כפילות':'מקור')+' · '+(it.sameText?'אותו מסמך':'זהה')+' #'+(it.dg+1);bd.title='זהה לגמרי ל: '+gs[it.dg].filter(x=>x!==it).map(x=>x.path).join(', ');w.append(bd)}
   const wd=document.createElement('small');wd.className='when';wd.textContent=whenText(it);w.append(wd,p);s.textContent=it.d.label+' · '+size(it.f.size);b.append(w,s);
   b.onclick=()=>{SB={li,it};try{history.pushState({mft:'file'},'')}catch(e){}$('#out').classList.remove('hide');open(it.f instanceof File?it.f:new File([it.f],it.f.name))};li.append(cb,b);return li};
  const sorted=arr=>{const a=[...arr],S=VIEW.sort;a.sort(S==='old'?(x,y)=>x.t-y.t:S==='name'?(x,y)=>x.f.name.localeCompare(y.f.name,'he',{numeric:true}):S==='size'?(x,y)=>y.f.size-x.f.size:(x,y)=>y.t-x.t);return a};
@@ -1240,9 +1246,10 @@ function renderSort(){
   ks.forEach((g,i)=>{const det=document.createElement('details');det.className='grp';det.open=i<2;const sm=document.createElement('summary');const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',i===0?'#1f4fff':'#555');bd.textContent=g.a.length;const t=document.createElement('span');t.textContent=g.b.l;const sz=document.createElement('small');sz.style.cssText='color:var(--mut);margin-inline-start:auto';sz.textContent=size(g.a.reduce((s,x)=>s+x.f.size,0));sm.append(bd,t,sz);det.append(sm,listFor(g.a));G.append(det)});
   const unk=items.filter(x=>x.ts==='pick').length;if(unk){const n=document.createElement('p');n.className='note';n.textContent=`ל-${unk} קבצים הטלפון לא מסר תאריך מקורי (קורה עם קבצים שנבחרים מהגלריה באייפון). מפתח השתמש בתאריך הצילום או בתאריך שבשם הקובץ כשהיה אפשר.`;G.append(n)}
  }else order.forEach(c=>{const det=document.createElement('details');det.className='grp';const sm=document.createElement('summary');const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',colOf(c));bd.textContent=groups[c].length;const t=document.createElement('span');t.textContent=c;sm.append(bd,t);det.append(sm,listFor(groups[c]));G.append(det)});
- const zb=mkBtn('הורד הכל מסודר בתיקיות (ZIP)',()=>makeZip(zb,false),true);
+ const mb=mkBtn(dups.length?`🔴 הצג כמו באפליקציית קבצים – ${dups.length} למחיקה`:'הצג כמו באפליקציית קבצים',()=>mirrorView(),true);mb.style.cssText='width:100%;min-height:54px;font-size:17px';
+ const zb=mkBtn('הורד הכל מסודר בתיקיות (ZIP)',()=>makeZip(zb,false));
  const back=mkBtn('מיין משהו אחר',()=>$('#pickMany2').click());
- $('#sActs').replaceChildren(zb,back);
+ $('#sActs').replaceChildren(mb,zb,back);
  syncSel();
 }
 function goBackToSort(fromPop){
@@ -1265,7 +1272,7 @@ function mirrorView(){
  let order=lsGet('mft.mirror','name'),onlyDel=false;
  const bg=document.createElement('div');bg.className='mirror';bg.setAttribute('role','dialog');
  const top=document.createElement('div');top.className='mtop';
- const h3=document.createElement('h3');h3.textContent=`${del.size} קבצים למחיקה – מסומנים באדום`;
+ const h3=document.createElement('h3');h3.textContent=del.size?`${del.size} קבצים למחיקה – מסומנים באדום`:'✓ לא נמצאו כפילויות – אין מה למחוק';
  const how=document.createElement('p');how.className='note';how.style.margin='0';
  const how2=()=>how.textContent=IOS?`באפליקציית "קבצים": פתח את אותה תיקייה ← ⋯ ← "${order==='name'?'שם':'תאריך'}". הסדר יהיה כמו כאן. מחק כל קובץ שמסומן באדום (לחיצה ארוכה ← "מחק").`:/Android/i.test(navigator.userAgent)?`ב"הקבצים שלי": פתח את אותה תיקייה ← ⋮ ← "מיין לפי" ← "${order==='name'?'שם':'תאריך'}". מחק כל קובץ שמסומן באדום.`:`בתיקייה במחשב: מיין לפי ${order==='name'?'שם':'תאריך'}, ומחק כל קובץ שמסומן באדום.`;
  const bar=document.createElement('div');bar.className='vrow';
@@ -1312,7 +1319,6 @@ function syncSel(){
  const S=$('#sSel'),n=sortSel.size,sz=[...sortSel].reduce((a,x)=>a+x.f.size,0),hasDup=sortItems.some(x=>x.dup);S.replaceChildren();
  const t=document.createElement('b');t.textContent=n?`נבחרו ${n} קבצים · ${size(sz)}`:'סמן קבצים כדי למחוק אותם או להוציא אותם';
  S.append(t);const r=document.createElement('div');r.className='vrow';
- if(hasDup||sortSel.size)r.append(mkBtn('הצג כמו באפליקציית קבצים – מה למחוק',()=>mirrorView(),true));
  if(hasDup)r.append(mkBtn('סמן כפילויות זהות',()=>{sortItems.forEach(x=>{if(x.dup)sortSel.add(x)});syncSel()}));
  if(sortItems.some(x=>x.sg!=null&&!x.sk))r.append(mkBtn('סמן תמונות דומות (משאיר את האיכותית)',()=>{sortItems.forEach(x=>{if(x.sg!=null&&!x.sk)sortSel.add(x)});syncSel()}));
  if(n){r.append(mkBtn('נקה סימון',()=>{sortSel.clear();syncSel()}));
@@ -1427,7 +1433,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-09.3';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-09.4';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='iphone';
