@@ -225,6 +225,20 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 .tile .scb{position:absolute;top:6px;inset-inline-start:6px;background:#fff;border-radius:6px}
 .tmark{position:absolute;top:8px;inset-inline-end:8px;width:12px;height:12px;border-radius:50%;border:2px solid #fff}
 .tile .bd{width:52px;height:52px}
+.mirror{position:fixed;inset:0;z-index:30;background:light-dark(#f2f2f7,#000);overflow-y:auto;overscroll-behavior:contain;padding:0 0 calc(30px + env(safe-area-inset-bottom))}
+.mtop{position:sticky;top:0;z-index:2;background:light-dark(#f2f2f7ee,#000e);backdrop-filter:blur(10px);padding:calc(12px + env(safe-area-inset-top)) 14px 10px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+.mtop h3{margin:0;font-size:19px}
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 10px;padding:16px 12px}
+@media(min-width:700px){.mgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+.mcell{position:relative;display:grid;justify-items:center;text-align:center;gap:4px;cursor:pointer;border-radius:14px;padding:8px 4px}
+.mthumb{width:100%;aspect-ratio:3/4;display:grid;place-items:center;overflow:hidden;border-radius:6px}
+.mthumb img,.mthumb canvas{max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 0 0 1px #0002,0 2px 6px #0002;background:#fff}
+.mcell b{font-size:14px;line-height:1.25;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.mcell small{font-size:12px;color:var(--mut);white-space:pre-line}
+.mdel{background:color-mix(in srgb,#e11d48 14%,transparent);box-shadow:inset 0 0 0 3px #e11d48}
+.mkeep{box-shadow:inset 0 0 0 2px #22a35a}
+.mtag{position:absolute;top:2px;inset-inline-end:2px;font-style:normal;font-weight:800;font-size:12px;color:#fff;background:#e11d48;padding:3px 9px;border-radius:99px;box-shadow:0 2px 6px #0003}
+.mkeep .mtag{background:#22a35a}
 .dupb.sim{background:transparent!important;border:1.5px dashed;font-weight:700}
 .dupsum{display:grid;gap:4px;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--card)}
 .dupsum .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px}.dupsum .dsh{border:2px dashed #7c3aed}
@@ -1244,6 +1258,42 @@ function viewBar(){
  const g=document.createElement('button');g.type='button';g.className='vgrid';g.setAttribute('aria-pressed',VIEW.grid);g.textContent=VIEW.grid?'תצוגת רשימה':'תצוגת תמונות';g.onclick=()=>{VIEW.grid=!VIEW.grid;lsSet('mft.view',VIEW);renderSort()};bar.append(g);
  return bar;
 }
+/* Mirror of the phone's Files folder: same thumbnails, names and order, with red "delete" / green "keep" marks */
+function mirrorView(){
+ const del=new Set(sortSel.size?[...sortSel]:sortItems.filter(x=>x.dup));
+ const keep=new Set(sortItems.filter(x=>!del.has(x)&&((x.dg!=null)||(x.sg!=null&&x.sk))));
+ let order=lsGet('mft.mirror','name'),onlyDel=false;
+ const bg=document.createElement('div');bg.className='mirror';bg.setAttribute('role','dialog');
+ const top=document.createElement('div');top.className='mtop';
+ const h3=document.createElement('h3');h3.textContent=`${del.size} קבצים למחיקה – מסומנים באדום`;
+ const how=document.createElement('p');how.className='note';how.style.margin='0';
+ const how2=()=>how.textContent=IOS?`באפליקציית "קבצים": פתח את אותה תיקייה ← ⋯ ← "${order==='name'?'שם':'תאריך'}". הסדר יהיה כמו כאן. מחק כל קובץ שמסומן באדום (לחיצה ארוכה ← "מחק").`:/Android/i.test(navigator.userAgent)?`ב"הקבצים שלי": פתח את אותה תיקייה ← ⋮ ← "מיין לפי" ← "${order==='name'?'שם':'תאריך'}". מחק כל קובץ שמסומן באדום.`:`בתיקייה במחשב: מיין לפי ${order==='name'?'שם':'תאריך'}, ומחק כל קובץ שמסומן באדום.`;
+ const bar=document.createElement('div');bar.className='vrow';
+ const sOrd=document.createElement('select');sOrd.className='vin';sOrd.style.cssText='flex:none;min-width:0;min-height:40px';[['name','לפי שם'],['date','לפי תאריך (חדש למעלה)']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;sOrd.append(o)});sOrd.value=order;
+ sOrd.onchange=()=>{order=sOrd.value;lsSet('mft.mirror',order);how2();paint()};
+ const only=mkBtn('הצג רק את מה שצריך למחוק',()=>{onlyDel=!onlyDel;only.textContent=onlyDel?'הצג את כל התיקייה':'הצג רק את מה שצריך למחוק';paint()});
+ bar.append(sOrd,only,mkBtn('סגור',()=>{io.disconnect();bg.remove()},true));
+ top.append(h3,how,bar);how2();
+ const grid=document.createElement('div');grid.className='mgrid';bg.append(top,grid);document.body.append(bg);
+ const hideExt=/^(pdf|jpe?g|png|heic|heif|gif|webp|mov|mp4|m4v|tiff?)$/i;
+ const shown=n=>{const e=extOf(n);return e&&hideExt.test(e)?n.slice(0,-(e.length+1)):n};
+ const coll=new Intl.Collator('he',{numeric:true,sensitivity:'base'});
+ const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){io.unobserve(en.target);thumb(en.target)}}),{root:bg,rootMargin:'300px'});
+ let q=Promise.resolve();
+ const thumb=box=>{const it=box._it;if(it.d.kind==='image'){const im=new Image();im.decoding='async';im.src=it._u||(it._u=URL.createObjectURL(it.f));box.replaceChildren(im);return}
+  if(it.d.kind==='pdf')q=q.then(async()=>{try{await loadPdfjs();const doc=await pdfjsLib.getDocument({data:new Uint8Array(await it.f.arrayBuffer()),isEvalSupported:false}).promise;const p=await doc.getPage(1),v0=p.getViewport({scale:1}),vp=p.getViewport({scale:160/v0.width}),c=document.createElement('canvas');c.dir='ltr';c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.direction='ltr';await p.render({canvasContext:x,viewport:vp}).promise;box.replaceChildren(c);doc.destroy()}catch(e){}})};
+ function paint(){
+  const list=[...sortItems].filter(x=>!onlyDel||del.has(x)).sort(order==='name'?(a,b)=>coll.compare(shown(a.f.name),shown(b.f.name)):(a,b)=>(b.t||0)-(a.t||0));
+  grid.replaceChildren(...list.map(it=>{const cell=document.createElement('div');cell.className='mcell'+(del.has(it)?' mdel':keep.has(it)?' mkeep':'');
+   const box=document.createElement('div');box.className='mthumb';box._it=it;const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',COL[it.d.kind]||'#666');bd.textContent=it.d.label.slice(0,4);box.append(bd);io.observe(box);
+   const nm=document.createElement('b');nm.dir='auto';const sn=shown(it.f.name);nm.textContent=sn.length>26?sn.slice(0,14)+'…'+sn.slice(-9):sn;nm.title=it.f.name;const dt=document.createElement('small');dt.textContent=(it.ts==='pick'?'':new Date(it.t).toLocaleDateString('he-IL'))+'\n'+size(it.f.size);
+   cell.append(box,nm,dt);
+   if(del.has(it)||keep.has(it)){const tag=document.createElement('i');tag.className='mtag';tag.textContent=del.has(it)?'מחק':'השאר';cell.append(tag)}
+   cell.onclick=()=>{if(del.has(it)){del.delete(it);sortSel.delete(it)}else{del.add(it);sortSel.add(it)}h3.textContent=`${del.size} קבצים למחיקה – מסומנים באדום`;syncSel();paint()};
+   return cell}));
+ }
+ paint();
+}
 async function deleteHelp(){
  const list=[...sortSel];try{await navigator.clipboard.writeText(list.map(x=>x.path).join('\n'))}catch(e){}
  const byDir={};list.forEach(x=>{const d=x.path.includes('/')?x.path.replace(/\/[^\/]+$/,''):'(התיקייה שבחרת)';(byDir[d]=byDir[d]||[]).push(x.f.name)});
@@ -1262,6 +1312,7 @@ function syncSel(){
  const S=$('#sSel'),n=sortSel.size,sz=[...sortSel].reduce((a,x)=>a+x.f.size,0),hasDup=sortItems.some(x=>x.dup);S.replaceChildren();
  const t=document.createElement('b');t.textContent=n?`נבחרו ${n} קבצים · ${size(sz)}`:'סמן קבצים כדי למחוק אותם או להוציא אותם';
  S.append(t);const r=document.createElement('div');r.className='vrow';
+ if(hasDup||sortSel.size)r.append(mkBtn('הצג כמו באפליקציית קבצים – מה למחוק',()=>mirrorView(),true));
  if(hasDup)r.append(mkBtn('סמן כפילויות זהות',()=>{sortItems.forEach(x=>{if(x.dup)sortSel.add(x)});syncSel()}));
  if(sortItems.some(x=>x.sg!=null&&!x.sk))r.append(mkBtn('סמן תמונות דומות (משאיר את האיכותית)',()=>{sortItems.forEach(x=>{if(x.sg!=null&&!x.sk)sortSel.add(x)});syncSel()}));
  if(n){r.append(mkBtn('נקה סימון',()=>{sortSel.clear();syncSel()}));
@@ -1274,7 +1325,7 @@ function syncSel(){
 async function makeZip(btn,skipSel){
  if(btn){btn.disabled=true}toast('אורז…');
  try{await need('zip');const z=new JSZip(),used={},list=sortItems.filter(x=>!(skipSel&&sortSel.has(x)));
-  for(const it of list){const folder=it.dup&&!skipSel?'כפילויות':it.cat;let nm=it.f.name,k=folder+'/'+nm,i=1;while(used[k]){nm=base(it.f.name)+` (${++i})`+(extOf(it.f.name)?'.'+extOf(it.f.name):'');k=folder+'/'+nm}used[k]=1;z.file(k,it.f)}
+  for(const it of list){const folder=it.dup&&!skipSel?'כפילויות':it.cat;let nm=it.f.name,k=folder+'/'+nm,i=1;while(used[k]){nm=base(it.f.name)+` (${++i})`+(extOf(it.f.name)?'.'+extOf(it.f.name):'');k=folder+'/'+nm}used[k]=1;z.file(k,it.f,{date:new Date(it.t||it.f.lastModified||Date.now())})}
   const blob=await z.generateAsync({type:'blob',compression:'STORE'});
   await saveFile((sortTitle?base(sortTitle):'תיקייה')+(skipSel?' - נקי':' - ממוין')+'.zip',blob,list.map(x=>SECRET.get(x.f)).find(Boolean)||null)}catch(e){toast('האריזה לא הצליחה')}
  if(btn)btn.disabled=false;
@@ -1376,7 +1427,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-09.2';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-09.3';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='iphone';
