@@ -259,7 +259,7 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 </section>
 
 <main class="wrap hide" id="out">
- <button type="button" class="btn backsort hide" id="backSort"></button>
+ <button type="button" class="btn backsort hide" id="backSort"></button><button type="button" class="btn backsort hide" id="backRecent"></button>
  <nav class="crumbs" id="crumbs"></nav>
  <div class="head"><div class="bd" id="bd"></div><div><h2><bdi id="fname"></bdi></h2><p id="fsub"></p></div><div id="hlock" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="4" y="10" width="16" height="11" rx="3" fill="currentColor"/></svg><span id="hlockT"></span></div></div>
  <div id="warns"></div>
@@ -534,12 +534,12 @@ async function open(file,parentStack=[]){
  header(file,d);tech(file,d,head);
  $('#out').scrollIntoView({behavior:'smooth',block:'start'});
  let failed=false;try{await (V[d.kind]||V.bin)(file,d)}catch(err){failed=true;view.innerHTML=`<p class="warn"><strong>לא הצלחתי להציג את הקובץ.</strong> ${esc(err.message||err)}</p>`;await V.bin(file,d,true)}
- actions();remember(file,d);if(d.locked||d.kind==='mft')setLock('lockd');else if(!failed)setLock('ok');
+ actions();remember(file,d);if(!SB&&!parentStack.length&&history.state?.mft!=='file')try{history.pushState({mft:'file'},'')}catch(e){}if(d.locked||d.kind==='mft')setLock('lockd');else if(!failed)setLock('ok');
 }
 function header(f,d){
  $('#bd').textContent=d.label.slice(0,6);$('#bd').style.setProperty('--c',COL[d.kind]||'#444');
  $('#fname').textContent=f.name||'ללא שם';
- {const bs=$('#backSort');bs.classList.toggle('hide',!SB);if(SB){bs.textContent='→ חזרה לרשימה ('+sortItems.length+' קבצים)';bs.onclick=()=>goBackToSort()}}
+ syncBackRecent();{const bs=$('#backSort');bs.classList.toggle('hide',!SB);if(SB){bs.textContent='→ חזרה לרשימה ('+sortItems.length+' קבצים)';bs.onclick=()=>goBackToSort()}}
  $('#fsub').textContent=`${d.he} · ${size(f.size)}`;
  const e=extOf(f.name),exp=EXPECT[d.label],w=[];
  if(e&&exp&&!exp.includes(e))w.push(`<div class="warn"><strong>שים לב: הסיומת משקרת.</strong> השם אומר ‎.${esc(e)} אבל התוכן הוא בפועל ${esc(d.he)}. ${d.label==='EXE'?'זה סימן קלאסי לקובץ זדוני – אל תפתח אותו במחשב.':'מפתח פותח אותו לפי התוכן האמיתי.'}</div>`);
@@ -1268,7 +1268,9 @@ let dbp;const db=()=>dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open(
 const tx=async(m,fn)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('f',m),s=t.objectStore('f'),r=fn(s);t.oncomplete=()=>ok(r?.result);t.onerror=()=>no(t.error)})};
 async function remember(f,d){if(state.stack.length>1||state.pw||SECRET.get(f))return;try{const id=f.name+'|'+f.size,buf=f.size<25e6?await withTimeout(f.arrayBuffer(),15000):null;await tx('readwrite',s=>s.put({id,name:f.name,label:d.label,kind:d.kind,t:Date.now(),buf}));const all=(await tx('readonly',s=>s.getAll())).sort((a,b)=>b.t-a.t);for(const x of all.slice(10))await tx('readwrite',s=>s.delete(x.id));showRecent(all.slice(0,10))}catch(e){}}
 function agoText(t){const s=(Date.now()-t)/1e3;return s<60?'עכשיו':s<3600?`לפני ${Math.round(s/60)} דק׳`:s<86400?`לפני ${Math.round(s/3600)} שע׳`:new Date(t).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})+' '+HM(t)}
-function showRecent(list){const box=$('#recent');box.innerHTML='';$('#recentBox').classList.toggle('hide',!list.length);list.forEach(x=>{const b=document.createElement('button');b.className='chip';const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',COL[x.kind]||'#444');bd.textContent=x.label.slice(0,4);const n=document.createElement('bdi');n.textContent=x.name;const ago=document.createElement('small');ago.className='ago';ago.textContent=agoText(x.t);const tw=document.createElement('span');tw.style.cssText='display:grid;min-width:0;text-align:start';tw.append(n,ago);b.append(bd,tw);const del=document.createElement('span');del.className='chipx';del.textContent='✕';del.title='הסר מהרשימה';del.setAttribute('role','button');del.setAttribute('aria-label','הסר את '+x.name+' מהרשימה');del.onclick=async ev=>{ev.stopPropagation();try{await tx('readwrite',s=>s.delete(x.id));showRecent((await tx('readonly',s=>s.getAll())).sort((a,c)=>c.t-a.t).slice(0,10))}catch(_){}};b.append(del);
+function syncBackRecent(){const b=$('#backRecent'),n=$('#recent').children.length;b.classList.toggle('hide',!!SB||!n||$('#out').classList.contains('hide'));b.textContent=`→ חזרה לקבצים שנפתחו (${n})`;b.onclick=backToRecent}
+function backToRecent(){const r=$('#recentBox');r.scrollIntoView({behavior:'smooth',block:'start'});r.animate?.([{background:'color-mix(in srgb,var(--acc) 22%,transparent)'},{background:'transparent'}],{duration:1400})}
+function showRecent(list){const box=$('#recent');box.innerHTML='';$('#recentBox').classList.toggle('hide',!list.length);setTimeout(syncBackRecent);list.forEach(x=>{const b=document.createElement('button');b.className='chip';const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',COL[x.kind]||'#444');bd.textContent=x.label.slice(0,4);const n=document.createElement('bdi');n.textContent=x.name;const ago=document.createElement('small');ago.className='ago';ago.textContent=agoText(x.t);const tw=document.createElement('span');tw.style.cssText='display:grid;min-width:0;text-align:start';tw.append(n,ago);b.append(bd,tw);const del=document.createElement('span');del.className='chipx';del.textContent='✕';del.title='הסר מהרשימה';del.setAttribute('role','button');del.setAttribute('aria-label','הסר את '+x.name+' מהרשימה');del.onclick=async ev=>{ev.stopPropagation();try{await tx('readwrite',s=>s.delete(x.id));showRecent((await tx('readonly',s=>s.getAll())).sort((a,c)=>c.t-a.t).slice(0,10))}catch(_){}};b.append(del);
   b.onclick=async()=>{if(!x.buf&&!x.blob){toast('הקובץ גדול מדי לשמירה ברשימה – בחר אותו שוב');return}
   SB=null;b.disabled=true;try{const buf=x.buf||await withTimeout(x.blob.arrayBuffer(),5000);$('#sorter').classList.add('hide');await open(new File([buf],x.name))}
   catch(e){toast('העותק השמור של הקובץ כבר לא זמין – בחר אותו שוב מהקבצים');try{await tx('readwrite',s=>s.delete(x.id));showRecent((await tx('readonly',s=>s.getAll())).sort((a,c)=>c.t-a.t).slice(0,10))}catch(_){}}
@@ -1425,7 +1427,7 @@ function goBackToSort(fromPop){
  $('#out').classList.add('hide');$('#techSec').classList.add('hide');$('#aiSec').classList.add('hide');$('#sorter').classList.remove('hide');
  const li=SB.li;if(li&&li.isConnected){const d=li.closest('details');if(d)d.open=true;li.scrollIntoView({block:'center'});li.classList.remove('flash');void li.offsetWidth;li.classList.add('flash')}else $('#sorter').scrollIntoView();
 }
-addEventListener('popstate',()=>{if(SB&&!$('#out').classList.contains('hide'))goBackToSort(true)});
+addEventListener('popstate',()=>{if(SB&&!$('#out').classList.contains('hide'))goBackToSort(true);else if(!SB&&!$('#out').classList.contains('hide'))backToRecent()});
 function viewBar(){
  const bar=document.createElement('div');bar.className='vbar';
  const sel=(label,key,opts)=>{const l=document.createElement('label');l.textContent=label;const s=document.createElement('select');opts.forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;s.append(o)});s.value=VIEW[key];s.onchange=()=>{VIEW[key]=s.value;lsSet('mft.view',VIEW);renderSort()};l.append(s);return l};
@@ -1618,7 +1620,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-09.6';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-09.7';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='android';
