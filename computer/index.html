@@ -1113,11 +1113,15 @@ async function classify(f){
 }
 let sortItems=[];
 const DUPC=['#e11d48','#2563eb','#d97706','#7c3aed','#059669','#db2777','#0891b2','#65a30d','#c2410c','#4f46e5'];
-let SB=null,sortTitle='',sortSel=new Set(),sortCanDelete=false;
+let sortPkgNote='',SB=null,sortTitle='',sortSel=new Set(),sortCanDelete=false;
 async function sorter(items,title,canDelete){
  $('#sorter').classList.remove('hide');$('#out').classList.add('hide');$('#techSec').classList.add('hide');$('#aiSec').classList.add('hide');
  $('#sorter').scrollIntoView({behavior:'smooth',block:'start'});
  items=items.filter(x=>!/(^|\/)(\.DS_Store|__MACOSX|Thumbs\.db|desktop\.ini)/i.test(x.path)&&x.f.size>0);
+ const PKG=/(^|\/)[^\/]+\.(pages|numbers|key|rtfd|app|bundle|photoslibrary|band|logicx|fcpbundle|imovielibrary|xcodeproj|playground|scriptd)\//i;
+ const inner=items.filter(x=>PKG.test(x.path));items=items.filter(x=>!PKG.test(x.path));
+ const pkgs=[...new Set(inner.map(x=>x.path.match(/^(.*?\.(pages|numbers|key|rtfd|app|bundle|photoslibrary|band|logicx|fcpbundle|imovielibrary|xcodeproj|playground|scriptd))\//i)[1]))];
+ sortPkgNote=pkgs.length?`${pkgs.length===1?'המסמך "'+pkgs[0].split('/').pop()+'"':pkgs.length+' מסמכי Pages / Numbers / Keynote (כמו "'+pkgs[0].split('/').pop()+'")'} ${pkgs.length===1?'הוא':'הם'} תיקייה עם חלקים פנימיים. מפתח לא מציג את החלקים האלה ולא מסמן אותם כפילויות – מחיקה שלהם הייתה הורסת את המסמך.`:'';
  $('#sTitle').textContent='ממיין…';$('#bars').innerHTML='';$('#groups').innerHTML='';$('#sActs').innerHTML='';$('#sWarn').innerHTML='';$('#sSel').innerHTML='';
  for(let i=0;i<items.length;i++){const it=items[i];it.d=await classify(it.f);it.cat=catOf(it.d);if(i%25===0)$('#sSub').textContent=`סורק ${i+1} מתוך ${items.length}…`}
  for(let i=0;i<items.length;i++){const it=items[i];if(it.f.size>200e6||!crypto.subtle)continue;it.hk=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await it.f.arrayBuffer()))].slice(0,16).join('.')+'|'+it.f.size;if(i%25===0)$('#sSub').textContent=`מחפש כפילויות ${i+1} מתוך ${items.length}…`}
@@ -1185,7 +1189,7 @@ function renderSort(){
  const tot=items.reduce((s,x)=>s+x.f.size,0),dups=items.filter(x=>x.dup),waste=dups.reduce((s,x)=>s+x.f.size,0),fakes=items.filter(x=>{const e=extOf(x.f.name),ex=EXPECT[x.d.label];return e&&ex&&!ex.includes(e)});
  $('#sTitle').textContent=`${items.length} קבצים, ${Object.keys(groups).length} סוגים`;
  $('#sSub').textContent=`${title?title+' · ':''}${size(tot)} בסך הכל`;
- $('#sWarn').innerHTML=fakes.length?`<div class="warn"><strong>${fakes.length} קבצים עם סיומת שלא מתאימה לתוכן:</strong> ${fakes.slice(0,8).map(x=>`<bdi>${esc(x.f.name)}</bdi> (באמת ${esc(x.d.he)})`).join(' · ')}</div>`:'';
+ $('#sWarn').innerHTML=(sortPkgNote?`<p class="note" style="margin:0 0 8px">${esc(sortPkgNote)}</p>`:'')+(fakes.length?`<div class="warn"><strong>${fakes.length} קבצים עם סיומת שלא מתאימה לתוכן:</strong> ${fakes.slice(0,8).map(x=>`<bdi>${esc(x.f.name)}</bdi> (באמת ${esc(x.d.he)})`).join(' · ')}</div>`:'');
  const order=CATS.map(c=>c[0]).filter(c=>groups[c]),max=Math.max(1,...order.map(c=>groups[c].length)),colOf=c=>COL[(CATS.find(x=>x[0]===c)||[])[1]]||'#444';
  $('#bars').innerHTML=order.map(c=>{const g=groups[c],s=g.reduce((a,x)=>a+x.f.size,0);return`<div class="bar" style="--c:${colOf(c)}"><span>${esc(c)}</span><div class="tr"><i style="width:${Math.max(3,g.length/max*100)}%"></i></div><small>${g.length} · ${size(s)}</small></div>`}).join('');
  const G=$('#groups');G.replaceChildren();
@@ -1240,6 +1244,19 @@ function viewBar(){
  const g=document.createElement('button');g.type='button';g.className='vgrid';g.setAttribute('aria-pressed',VIEW.grid);g.textContent=VIEW.grid?'תצוגת רשימה':'תצוגת תמונות';g.onclick=()=>{VIEW.grid=!VIEW.grid;lsSet('mft.view',VIEW);renderSort()};bar.append(g);
  return bar;
 }
+async function deleteHelp(){
+ const list=[...sortSel];try{await navigator.clipboard.writeText(list.map(x=>x.path).join('\n'))}catch(e){}
+ const byDir={};list.forEach(x=>{const d=x.path.includes('/')?x.path.replace(/\/[^\/]+$/,''):'(התיקייה שבחרת)';(byDir[d]=byDir[d]||[]).push(x.f.name)});
+ const and=/Android/i.test(navigator.userAgent);
+ const steps=IOS?['באייפון אתרים ואפליקציות רשת לא יכולים למחוק קבצים, אז המחיקה נעשית באפליקציית "קבצים". זה לוקח דקה:','',
+  '1. פתח את אפליקציית "קבצים" והיכנס לתיקייה (מופיעה למטה).','2. לחץ על ⋯ למעלה ← "בחר".','3. סמן את הקבצים שברשימה למטה.','4. לחץ על סמל הפח 🗑 למטה.','','אם טעית – הקבצים נשמרים 30 יום ב"נמחקו לאחרונה" ואפשר לשחזר.']
+ :and?['באנדרואיד אפליקציות רשת לא יכולות למחוק קבצים, אז המחיקה נעשית באפליקציית "הקבצים שלי". זה לוקח דקה:','',
+  '1. פתח את "הקבצים שלי" והיכנס לתיקייה (מופיעה למטה).','2. לחיצה ארוכה על הקובץ הראשון – הוא מסומן.','3. סמן גם את שאר הקבצים שברשימה למטה.','4. לחץ "מחק" ← "העבר לסל המחזור".','','אם טעית – אפשר לשחזר מ"סל המחזור".']
+ :['כדי למחוק ישירות מהמחשב: פתח את התיקייה דרך הכפתור "מיין ונקה תיקייה במחשב" (ב-Chrome או Edge) – שם יש כפתור מחיקה.','','או ידנית, בסייר הקבצים: היכנס לתיקייה ומחק את הקבצים שברשימה למטה.'];
+ const lines=[...steps,'','── הקבצים למחיקה ──'];Object.entries(byDir).forEach(([d,ns])=>{lines.push('','📁 '+d);ns.forEach(n=>lines.push('   • '+n))});
+ lines.push('','(הרשימה גם הועתקה – אפשר להדביק אותה בהערות כדי לעבור עליה.)');
+ confirmDlg(`למחיקת ${list.length} קבצים`,lines,'הבנתי');
+}
 function syncSel(){
  sortItems.forEach(it=>(it._cbs||[]).forEach(cb=>cb.checked=sortSel.has(it)));
  const S=$('#sSel'),n=sortSel.size,sz=[...sortSel].reduce((a,x)=>a+x.f.size,0),hasDup=sortItems.some(x=>x.dup);S.replaceChildren();
@@ -1249,9 +1266,9 @@ function syncSel(){
  if(sortItems.some(x=>x.sg!=null&&!x.sk))r.append(mkBtn('סמן תמונות דומות (משאיר את האיכותית)',()=>{sortItems.forEach(x=>{if(x.sg!=null&&!x.sk)sortSel.add(x)});syncSel()}));
  if(n){r.append(mkBtn('נקה סימון',()=>{sortSel.clear();syncSel()}));
   if(sortCanDelete){r.append(mkBtn('העבר לתיקיית "_למחיקה"',()=>delSelected(false),true),mkBtn('מחק לצמיתות',()=>delSelected(true)))}
-  r.append(mkBtn('הורד ZIP בלי המסומנים',()=>makeZip(null,true)),mkBtn('העתק רשימת המסומנים',async()=>{try{await navigator.clipboard.writeText([...sortSel].map(x=>x.path).join('\n'));toast('הרשימה הועתקה')}catch(e){toast('לא הצלחתי להעתיק')}}),mkBtn('הסר מהרשימה',()=>{sortItems=sortItems.filter(x=>!sortSel.has(x));sortSel.clear();renderSort()}))}
+  r.append(mkBtn('הורד ZIP בלי המסומנים',()=>makeZip(null,true)),mkBtn('איך מוחקים אותם',()=>deleteHelp()),mkBtn('הסר מהרשימה',()=>{sortItems=sortItems.filter(x=>!sortSel.has(x));sortSel.clear();renderSort()}))}
  S.append(r);
- if(n&&!sortCanDelete){const p=document.createElement('p');p.className='note';p.style.margin='0';p.textContent=canPickDir()?'כדי למחוק באמת מהמחשב: פתח את התיקייה דרך הכפתור "מיין ונקה תיקייה במחשב" למעלה – שם יש מחיקה.':'אייפון ואנדרואיד לא מאפשרים לאתרים ולאפליקציות רשת למחוק קבצים מהטלפון. מה שאפשר: "הורד ZIP בלי המסומנים" – גרסה נקייה של כל הקבצים, או "העתק רשימת המסומנים" ולמחוק אותם באפליקציית הקבצים.';S.append(p)}
+ if(n&&!sortCanDelete){const p=document.createElement('p');p.className='note';p.style.margin='0';p.textContent=canPickDir()?'כדי למחוק באמת מהמחשב: פתח את התיקייה דרך הכפתור "מיין ונקה תיקייה במחשב" למעלה – שם יש מחיקה.':'לחץ "איך מוחקים אותם" – יופיע חלון עם הצעדים ורשימת הקבצים.';S.append(p)}
  S.classList.toggle('on',n>0);
 }
 async function makeZip(btn,skipSel){
@@ -1359,7 +1376,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-08.17';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-09.1';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='computer';
