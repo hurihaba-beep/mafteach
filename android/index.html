@@ -81,6 +81,8 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 #lockMsg{display:block;min-height:1.4em;margin-top:6px;font-size:15px;font-weight:500;color:#f6efd9}
 .slot b{display:block;font-size:21px;margin-top:10px}
 .slot span{display:block;color:#c9c0a4;font-size:15px;margin-top:4px}
+.tools2{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.tools2 .btn{position:relative;flex:1 1 200px;background:rgba(255,255,255,.55);border-color:rgba(22,21,18,.25);color:var(--dk);font-weight:500}
+.btn.conv{background:linear-gradient(135deg,#1f9d55,#1f4fff);border-color:transparent;color:#fff}
 .sortbtn{position:relative;margin:14px 0 0 8px;background:rgba(255,255,255,.55);border-color:rgba(22,21,18,.25);color:var(--dk);font-weight:500}
 .vh{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 .tip{font-size:14px;margin:8px 0 0;max-width:62ch}
@@ -115,11 +117,12 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
    <label class="btn"><input type="file" id="pickA3" accept="image/*" capture="environment" class="vh">צלם במצלמה</label>
    <p class="tip" id="andTip">הכי קל: בכל אפליקציה (וואטסאפ, ג'ימייל, הגלריה, הקבצים) לחץ "שתף" ← "מפתח". כדי ש"מפתח" יופיע שם, התקן אותו פעם אחת: בתפריט ⋮ של Chrome ← "התקנת אפליקציה".</p>
   </div>
+  <div class="tools2"><label class="btn"><input type="file" id="scanIn" accept="image/*" capture="environment" class="vh">📷 סרוק מסמך ל-PDF</label><label class="btn"><input type="file" id="mergeIn" multiple accept="image/*,application/pdf,.pdf,.heic" class="vh">📎 חבר כמה קבצים ל-PDF אחד</label></div>
   <label class="btn sortbtn"><input type="file" id="pickMany" multiple webkitdirectory class="vh">מיין תיקייה שלמה לפי סוגים</label>
   <label class="btn sortbtn"><input type="file" id="pickMany2" multiple class="vh">מיין הרבה קבצים</label>
   <button type="button" class="btn sortbtn hide" id="cleanDir">מיין ונקה תיקייה במחשב (כולל מחיקה)</button>
   <p class="tip hide" id="iosTip"></p>
-  <div class="hint"><i>PDF</i><i>Word</i><i>Excel</i><i>PowerPoint</i><i>HEIC</i><i>ZIP</i><i>וידאו ושמע</i><i>מיילים .eml</i><i>אנשי קשר</i><i>יומן</i><i>גופנים</i><i>Pages / Numbers / Keynote</i><i>ועוד הרבה</i></div>
+  <div class="hint"><i>PDF</i><i>Word</i><i>Excel</i><i>PowerPoint</i><i>HEIC</i><i>ZIP</i><i>וידאו ושמע</i><i>מיילים .eml</i><i>אנשי קשר</i><i>יומן</i><i>גופנים</i><i>Pages / Numbers / Keynote</i><i>ועוד הרבה</i><i>ממיר בין PDF · Word · Excel · JPG</i></div>
  </div>
 </header>
 
@@ -517,7 +520,7 @@ const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(
 const state={pw:null,file:null,d:null,text:'',img:null,conv:[],stack:[]};
 async function open(file,parentStack=[]){
  {const par=parentStack[parentStack.length-1];const s=SECRET.get(file)??(par?SECRET.get(par):undefined);if(s)SECRET.set(file,s);state.pw=s||null}
- state.pdfAll=null;state.file=file;state.text='';state.img=null;state.conv=[];state.zip=null;state.enc='';state.stack=[...parentStack,file];
+ state.pdfAll=null;state.pdfDoc=null;state.pdfBox=null;state.wb=null;state.file=file;state.text='';state.img=null;state.conv=[];state.zip=null;state.enc='';state.stack=[...parentStack,file];
  const slot=$('#slot');setLock('');slot.classList.remove('turn');void slot.offsetWidth;slot.classList.add('turn');
  $('#out').classList.remove('hide');$('#techSec').classList.remove('hide');if(AI)$('#aiSec').classList.remove('hide');
  $('#ans').textContent='';view.innerHTML='<div class="loading">מזהה את הקובץ…</div>';$('#warns').innerHTML='';$('#acts').innerHTML='';
@@ -623,7 +626,7 @@ function loadPdfjs(){return pdfjsReady||(pdfjsReady=(async()=>{
 V.pdf=async f=>{
  view.innerHTML='<div class="loading">טוען PDF…</div>';const PJ=await loadPdfjs();
  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()),cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/',useSystemFonts:false,isEvalSupported:false,fontExtraProperties:true}).promise;
- addTech([['עמודים',doc.numPages]]);
+ addTech([['עמודים',doc.numPages]]);state.pdfDoc=doc;
  // 1. per page: is Hebrew text drawn with a font that is not really inside the PDF, or stored in an old encoding?
  const HEB=/[֐-׿יִ-ﭏ]/,MOJI=/[à-ú]{2,}/;
  const vis2log=s=>{const r=[...s].reverse().join('');return r.replace(/[0-9A-Za-z.,:\/\-+%₪$()]+/g,m=>[...m].reverse().join(''))};
@@ -634,9 +637,9 @@ V.pdf=async f=>{
    for(let i=0;i<ol.fnArray.length;i++)if(ol.fnArray[i]===pdfjsLib.OPS.setFont){const id=ol.argsArray[i][0];try{const fo=p.commonObjs.get(id);if(fo&&(fo.missingFile||!fo.data))badFont.add(id)}catch(e){badFont.add(id)}}
    r.bad=tc.items.some(it=>(HEB.test(it.str)&&badFont.has(it.fontName))||MOJI.test(it.str))}catch(e){}
   pageInfo.set(p.pageNumber,r);return r};
- let anyFixed=false,MODE='auto';
+ state.pdfFix=fixStr;let anyFixed=false,MODE='auto';
  const more=document.createElement('button');more.className='btn';
- const box=document.createElement('div');box.className='pages';box.dir='ltr';
+ const box=document.createElement('div');box.className='pages';box.dir='ltr';state.pdfBox=box;
  const top=document.createElement('div');top.className='pdfbar';
  const url=URL.createObjectURL(new Blob([f],{type:'application/pdf'}));
  const nat=document.createElement('a');nat.className='btn';nat.href=url;nat.target='_blank';nat.rel='noopener';
@@ -680,7 +683,7 @@ V.docx=async f=>{
 };
 V.xlsx=async(f,d,str)=>{
  await need('xlsx');const wb=str!=null?XLSX.read(str,{type:'string',raw:true}):XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});
- const tabs=document.createElement('div');tabs.className='tabs';const sh=document.createElement('div');sh.className='sheet';view.replaceChildren(tabs,sh);
+ state.wb=wb;const tabs=document.createElement('div');tabs.className='tabs';const sh=document.createElement('div');sh.className='sheet';view.replaceChildren(tabs,sh);
  const show=async i=>{[...tabs.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));const ws=wb.Sheets[wb.SheetNames[i]],ref=ws['!ref'];if(!ref){sh.innerHTML='<p class="note">גיליון ריק</p>';return}const r=XLSX.utils.decode_range(ref),cut=r.e.r>800;if(cut)r.e.r=800;
   const w2=Object.assign({},ws,{'!ref':XLSX.utils.encode_range(r)});sh.innerHTML=await clean(XLSX.utils.sheet_to_html(w2,{header:'',footer:''}))+(cut?'<p class="note">מוצגות 800 השורות הראשונות.</p>':'')};
  wb.SheetNames.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>show(i);tabs.append(b)});if(wb.SheetNames.length<2)tabs.classList.add('hide');
@@ -921,11 +924,176 @@ V.eml=async f=>{
 };
 
 /* ---------- actions row (save / convert) ---------- */
+/* ---------- converter: turns the open file into other formats, entirely inside the device ---------- */
+LIBS.pdflib=[CF+'pdf-lib/1.17.1/pdf-lib.min.js'];LIBS.h2c=[CF+'html2canvas/1.4.1/html2canvas.min.js'];LIBS.docx=[JD+'docx@8.5.0/build/index.iife.js'];
+const HEBR=/[֐-׿]/;
+const cvBlob=(c,type='image/jpeg',q=.9)=>new Promise(r=>c.toBlob(r,type,q));
+const ab=async b=>new Uint8Array(await (b instanceof Blob?b:new Blob([b])).arrayBuffer());
+const canWebp=(()=>{try{const c=document.createElement('canvas');c.width=c.height=1;return c.toDataURL('image/webp').startsWith('data:image/webp')}catch(e){return false}})();
+function imgCanvas(img,max,white=true){let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;if(max&&Math.max(w,h)>max){const k=max/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k)}const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');if(white){x.fillStyle='#fff';x.fillRect(0,0,w,h)}x.drawImage(img,0,0,w,h);return c}
+async function fileImg(f){/* any picture file (also HEIC) → loaded <img> */
+ const load=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
+ try{return await load(URL.createObjectURL(f))}catch(e){await need('heic');let b=await heic2any({blob:f,toType:'image/jpeg',quality:.92});return load(URL.createObjectURL(Array.isArray(b)?b[0]:b))}}
+/* PDF building (pdf-lib) */
+async function newPdf(){await need('pdflib');return PDFLib.PDFDocument.create()}
+async function addCanvasPage(pdf,c,mode){
+ const jpg=await pdf.embedJpg(await ab(await cvBlob(c,'image/jpeg',.88)));
+ if(mode==='same'){const W=595.28,H=W*c.height/c.width;pdf.addPage([W,H]).drawImage(jpg,{x:0,y:0,width:W,height:H});return}
+ const land=c.width>c.height*1.15,W=land?841.89:595.28,H=land?595.28:841.89,m=24,k=Math.min((W-2*m)/c.width,(H-2*m)/c.height),w=c.width*k,h=c.height*k;
+ pdf.addPage([W,H]).drawImage(jpg,{x:(W-w)/2,y:(H-h)/2,width:w,height:h})}
+async function canvasesToPdf(cs,mode){const pdf=await newPdf();for(const c of cs)await addCanvasPage(pdf,c,mode);return pdf.save()}
+/* render HTML (Word, Excel, text…) to A4 page images, cutting only between lines */
+async function htmlToCanvases(node,ltr){
+ await need('h2c');const W=794,host=document.createElement('div');host.className='cvhost';host.dir=ltr?'ltr':'rtl';
+ host.style.cssText=`position:fixed;left:-20000px;top:0;width:${W}px;background:#fff;color:#111;color-scheme:light;padding:56px 60px;box-sizing:border-box;font:15px/1.65 Rubik,Arial,sans-serif`;
+ const st=document.createElement('style');st.textContent='.cvhost *{color:#111!important;background:transparent!important;max-width:100%}.cvhost table{border-collapse:collapse;font-size:12px}.cvhost td,.cvhost th{border:1px solid #999!important;padding:3px 6px;vertical-align:top}.cvhost pre{white-space:pre-wrap;word-break:break-word;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:0}.cvhost img{height:auto}.cvhost h3{margin:18px 0 6px}.cvhost .doc,.cvhost .slide{border:0!important;padding:0!important;box-shadow:none!important;margin:0 0 14px!important}';
+ host.append(st,node);document.body.append(host);
+ try{await document.fonts?.ready;const big=await html2canvas(host,{backgroundColor:'#ffffff',scale:2,logging:false,useCORS:true,windowWidth:W});
+  const PW=big.width,PH=Math.round(PW*297/210),bx=big.getContext('2d'),out=[];
+  const blank=y=>{const d=bx.getImageData(0,y,PW,1).data;for(let i=0;i<d.length;i+=16)if(d[i]<235||d[i+1]<235||d[i+2]<235)return false;return true};
+  let y=0;while(y<big.height-4){let cut=Math.min(big.height,y+PH);if(cut<big.height){for(let k=cut;k>cut-PH*.22;k--)if(blank(k)){cut=k;break}}
+   const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,PW,PH);x.drawImage(big,0,y,PW,cut-y,0,0,PW,cut-y);out.push(c);y=cut}
+  return out}finally{host.remove()}}
+/* Word building (docx) – Hebrew paragraphs are right-to-left */
+async function makeDocx(blocks,opt={}){
+ await need('docx');const D=window.docx;
+ const P=(t,o={})=>{const rtl=!o.ltr&&HEBR.test(t);return new D.Paragraph({bidirectional:rtl,heading:o.h?D.HeadingLevel['HEADING_'+o.h]:undefined,pageBreakBefore:!!o.br,children:[new D.TextRun({text:t,rightToLeft:rtl,font:o.mono?'Consolas':'Arial',size:o.mono?19:22,bold:!!o.b})]})};
+ const kids=[];
+ for(const b of blocks){
+  if(b.img){kids.push(new D.Paragraph({pageBreakBefore:!!b.br,alignment:D.AlignmentType.CENTER,children:[new D.ImageRun({data:b.img,transformation:{width:b.w,height:b.h}})]}));continue}
+  if(b.table){const rtl=b.table.some(r=>r.some(v=>HEBR.test(String(v??''))));
+   kids.push(new D.Table({visuallyRightToLeft:rtl,width:{size:100,type:D.WidthType.PERCENTAGE},rows:b.table.map((r,i)=>new D.TableRow({tableHeader:i===0,children:r.map(v=>new D.TableCell({children:[P(String(v??''),{b:i===0&&b.head})]}))}))}));kids.push(P(''));continue}
+  kids.push(P(b.t??'',b))}
+ const doc=new D.Document({creator:'מפתח',sections:[{properties:{page:{margin:opt.tight?{top:300,bottom:300,left:300,right:300}:{top:1100,bottom:1100,left:1100,right:1100}}},children:kids.length?kids:[P('')]}]});
+ return D.Packer.toBlob(doc)}
+const imgBlock=async(c,br,maxW=620)=>{const k=Math.min(1,maxW/c.width);return{img:await ab(await cvBlob(c,'image/jpeg',.88)),w:Math.round(c.width*k),h:Math.round(c.height*k),br}};
+/* Excel building */
+const numish=v=>{if(typeof v!=='string')return v;const s=v.trim().replace(/[₪$€]/g,'').replace(/\s/g,'');if(/^-?\d{1,3}(,\d{3})+(\.\d+)?$|^-?\d+(\.\d+)?$/.test(s)&&!/^0\d/.test(s)){const n=+s.replace(/,/g,'');if(isFinite(n))return n}if(/^\d+(\.\d+)?-$/.test(s))return -+s.slice(0,-1);return v};
+async function makeXlsx(sheets){await need('xlsx');const wb=XLSX.utils.book_new();sheets.forEach(([n,rows])=>{const ws=XLSX.utils.aoa_to_sheet(rows.map(r=>r.map(numish)));const w=[];rows.forEach(r=>r.forEach((v,i)=>{w[i]=Math.min(60,Math.max(w[i]||6,String(v??'').length+2))}));ws['!cols']=w.map(x=>({wch:x}));if(rows.some(r=>r.some(v=>HEBR.test(String(v??'')))))wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,String(n).slice(0,31).replace(/[\\\/?*\[\]:]/g,' '))});return new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'}))}
+async function zipOf(files){await need('zip');const z=new JSZip();files.forEach(([n,d])=>z.file(n,d));return z.generateAsync({type:'blob'})}
+/* PDF → rows of cells, read from the position of every word on the page (tables become tables) */
+async function pdfRows(){
+ const doc=state.pdfDoc,fix=state.pdfFix,pages=[];
+ for(let i=1;i<=Math.min(doc.numPages,300);i++){const tc=await (await doc.getPage(i)).getTextContent();
+  const its=tc.items.filter(it=>it.str&&it.str.trim()).map(it=>{const f=fix(it);return{s:f.s,rtl:f.rtl,x:it.transform[4],y:it.transform[5],w:it.width||0,h:Math.hypot(it.transform[2],it.transform[3])||10}});
+  const lines=[];its.sort((a,b)=>b.y-a.y);for(const it of its){const L=lines.find(l=>Math.abs(l.y-it.y)<Math.max(2,it.h*.45));L?L.items.push(it):lines.push({y:it.y,items:[it]})}
+  lines.sort((a,b)=>b.y-a.y);const rows=[],pageRtl=lines.filter(l=>l.items.some(x=>x.rtl)).length*2>=lines.length&&lines.some(l=>l.items.some(x=>x.rtl));
+  for(const L of lines){L.items.sort((a,b)=>a.x-b.x);const rtl=pageRtl;const cells=[];let cur=null;
+   for(const it of L.items){if(cur&&it.x-cur.x2<it.h*1.4){cur.parts.push(it);cur.x2=Math.max(cur.x2,it.x+it.w)}else{cur={parts:[it],x2:it.x+it.w};cells.push(cur)}}
+   const txt=c=>{const cr=c.parts.some(p=>p.rtl),ps=cr?c.parts.slice().reverse():c.parts;let s='';ps.forEach((p,j)=>{if(j){const prev=ps[j-1],gap=cr?prev.x-(p.x+p.w):p.x-(prev.x+prev.w);if(gap>p.h*.12&&!/\s$/.test(s)&&!/^\s/.test(p.s))s+=' '}s+=p.s});return s.replace(/\s+/g,' ').trim()};
+   let r=cells.map(txt);if(rtl)r.reverse();rows.push({cells:r,rtl})}
+  pages.push(rows)}
+ return pages}
+/* the menu of target formats for what is open now */
+function convTargets(){
+ const f=state.file,d=state.d||{},k=d.kind,n=base(f.name),T=[];const add=(label,hint,fn)=>T.push({label,hint,fn});
+ if(k==='image'&&state.img){const img=state.img;
+  add('PDF','התמונה בעמוד A4 – מוכן לשליחה או להדפסה',async()=>[n+'.pdf',await canvasesToPdf([imgCanvas(img,2400)])]);
+  add('Word (DOCX)','התמונה בתוך מסמך Word',async()=>[n+'.docx',await makeDocx([await imgBlock(imgCanvas(img,2000))])]);
+  add('JPG','',async()=>[n+'.jpg',await cvBlob(imgCanvas(img),'image/jpeg',.92)]);
+  add('PNG','איכות מלאה, בלי דחיסה',async()=>[n+'.png',await cvBlob(imgCanvas(img,0,false),'image/png')]);
+  if(canWebp)add('WebP','קטן מאוד, לאתרים',async()=>[n+'.webp',await cvBlob(imgCanvas(img),'image/webp',.85)]);
+  add('קטן לשליחה בוואטסאפ / מייל','עד 1600 פיקסלים – בדרך כלל פי 5–10 קטן יותר',async()=>[n+'-small.jpg',await cvBlob(imgCanvas(img,1600),'image/jpeg',.8)]);
+  add('סרוק כמסמך (שחור־לבן חד)','מנקה צללים ורקע אפור – כמו סורק אמיתי, כ-PDF',async()=>[n+'-scan.pdf',await canvasesToPdf([scanLook(imgCanvas(img,2400))])]);
+ }
+ if(k==='pdf'&&state.pdfDoc){const N=state.pdfDoc.numPages;
+  add('Word (DOCX) – טקסט לעריכה','הטקסט של המסמך, שורה אחרי שורה, מימין לשמאל',async()=>{const pages=await pdfRows(),bl=[];if(!pages.some(p=>p.length))throw new Error('ב-PDF הזה אין טקסט (מסמך סרוק). בחר "Word – נראה בדיוק כמו המקור".');pages.forEach((rows,i)=>rows.forEach((r,j)=>bl.push({t:r.cells.join('    '),br:i>0&&j===0})));return[n+'.docx',await makeDocx(bl)]});
+  add('Word (DOCX) – נראה בדיוק כמו המקור','כל עמוד כתמונה בתוך Word – העיצוב נשמר במלואו',async()=>{const cs=await pdfCanvases(),bl=[];for(const [i,c] of cs.entries())bl.push(await imgBlock(c,i>0,700));return[n+'.docx',await makeDocx(bl,{tight:true})]});
+  add('Excel (XLSX)','טבלאות מתוך ה-PDF (למשל דף חשבון בנק) – כל עמוד גיליון, מספרים כמספרים',async()=>{const pages=await pdfRows();if(!pages.some(p=>p.length))throw new Error('ב-PDF הזה אין טקסט (מסמך סרוק), אז אין מה להעביר ל-Excel.');return[n+'.xlsx',await makeXlsx(pages.map((rows,i)=>['עמוד '+(i+1),rows.map(r=>r.cells)]))]});
+  add(N>1?`תמונות JPG (${N} עמודים ב-ZIP)`:'תמונה JPG','כל עמוד כתמונה חדה',async()=>{const cs=await pdfCanvases();if(cs.length===1)return[n+'.jpg',await cvBlob(cs[0],'image/jpeg',.9)];return[n+'-עמודים.zip',await zipOf(await Promise.all(cs.map(async(c,i)=>[`${n}-${String(i+1).padStart(2,'0')}.jpg`,await cvBlob(c,'image/jpeg',.9)])))]});
+  if(N>1)add(`פצל ל-${N} קובצי PDF נפרדים`,'קובץ לכל עמוד, ב-ZIP',async()=>{await need('pdflib');const src=await PDFLib.PDFDocument.load(await ab(state.file),{ignoreEncryption:true});const out=[];for(let i=0;i<N;i++){const p=await PDFLib.PDFDocument.create();const [pg]=await p.copyPages(src,[i]);p.addPage(pg);out.push([`${n}-עמוד-${i+1}.pdf`,await p.save()])}return[n+'-מפוצל.zip',await zipOf(out)]});
+  if(f.size>700e3)add('PDF קטן יותר','דוחס את העמודים – טוב לשליחה במייל כשהקובץ כבד',async()=>{const cs=await pdfCanvases(1.6),out=await canvasesToPdf(cs,'same');if(out.length>=f.size*.9)throw new Error('ה-PDF הזה כבר קטן ככל האפשר – אין מה לדחוס.');toast(`ירד מ-${size(f.size)} ל-${size(out.length)}`);return[n+'-קטן.pdf',out]});
+  add('טקסט (TXT)','',async()=>{const pages=await pdfRows();return[n+'.txt',pages.map(p=>p.map(r=>r.cells.join('  ')).join('\n')).join('\n\n')]});
+ }
+ if((k==='docx'||k==='odf'||k==='rtf'||k==='pptx'||k==='epub'||k==='iwork'||k==='eml')&&view.textContent.trim()){
+  const fromView=()=>{const c=view.cloneNode(true);c.querySelectorAll('button,.note,.loading,audio,video,canvas').forEach(x=>x.remove());return c};
+  add('PDF','המסמך כ-PDF, מוכן לשליחה ולהדפסה',async()=>[n+'.pdf',await canvasesToPdf(await htmlToCanvases(fromView()),'same')]);
+  if(k!=='docx')add('Word (DOCX)','',async()=>[n+'.docx',await makeDocx(htmlBlocks(fromView()))]);
+  add('תמונות JPG','כל עמוד כתמונה',async()=>{const cs=await htmlToCanvases(fromView());if(cs.length===1)return[n+'.jpg',await cvBlob(cs[0])];return[n+'-עמודים.zip',await zipOf(await Promise.all(cs.map(async(c,i)=>[`${n}-${i+1}.jpg`,await cvBlob(c)])))]});
+  if(state.text)add('טקסט (TXT)','',async()=>[n+'.txt',state.text]);
+ }
+ if(k==='xlsx'&&state.wb){const wb=state.wb,one=wb.SheetNames.length===1;
+  const tbl=sn=>XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false}).filter(r=>r.some(v=>String(v).trim()));
+  add('PDF','הטבלה כ-PDF – לשליחה ולהדפסה',async()=>{const box=document.createElement('div');for(const sn of wb.SheetNames){const rows=tbl(sn);if(!rows.length)continue;if(!one){const h=document.createElement('h3');h.textContent=sn;box.append(h)}box.append(rowsTable(rows.slice(0,3000)))}return[n+'.pdf',await canvasesToPdf(await htmlToCanvases(box,!HEBR.test(box.textContent)),'same')]});
+  add('Word (DOCX)','הטבלה בתוך מסמך Word',async()=>{const bl=[];wb.SheetNames.forEach(sn=>{const rows=tbl(sn).slice(0,2000);if(!rows.length)return;if(!one)bl.push({t:sn,h:2});bl.push({table:rows,head:true})});return[n+'.docx',await makeDocx(bl)]});
+  if(state.d.label!=='XLSX')add('Excel (XLSX)','',async()=>[n+'.xlsx',new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'}))]);
+  wb.SheetNames.forEach(sn=>add(one?'CSV':`CSV – גיליון "${sn}"`,'נפתח בכל תוכנה',async()=>[n+(one?'':'-'+sn)+'.csv','﻿'+XLSX.utils.sheet_to_csv(wb.Sheets[sn])]));
+  add('JSON','לנתונים ולמתכנתים',async()=>{const o={};wb.SheetNames.forEach(sn=>o[sn]=XLSX.utils.sheet_to_json(wb.Sheets[sn],{defval:''}));return[n+'.json',JSON.stringify(one?o[wb.SheetNames[0]]:o,null,2)]});
+  add('דף HTML','',async()=>[n+'.html','<!DOCTYPE html><meta charset="utf-8"><body dir="auto">'+wb.SheetNames.map(sn=>XLSX.utils.sheet_to_html(wb.Sheets[sn],{header:'',footer:''})).join('<hr>')]);
+ }
+ if((k==='text'||k==='code')&&state.text){const t=state.text,code=k==='code';
+  const pre=()=>{if(d.label==='MD'&&view.querySelector('.doc'))return view.querySelector('.doc').cloneNode(true);const p=document.createElement('pre');p.dir='auto';p.textContent=t.slice(0,400000);return p};
+  add('PDF','',async()=>[n+'.pdf',await canvasesToPdf(await htmlToCanvases(pre(),code&&!HEBR.test(t)),'same')]);
+  add('Word (DOCX)','',async()=>[n+'.docx',await makeDocx(t.slice(0,400000).split(/\r?\n/).map(l=>({t:l,mono:code,ltr:code&&!HEBR.test(l)})))]);
+  if(d.label!=='CSV'&&/\t/.test(t.split('\n',2)[0]||''))add('Excel (XLSX)','הטקסט מופרד בטאבים – הופך לטבלה',async()=>[n+'.xlsx',await makeXlsx([['גיליון1',t.split(/\r?\n/).map(l=>l.split('\t'))]])]);
+  add('תמונה JPG','',async()=>{const cs=await htmlToCanvases(pre(),code&&!HEBR.test(t));return[n+'.jpg',await cvBlob(cs[0])]});
+ }
+ if(k==='video'&&f.size<300e6&&window.MediaRecorder&&(MediaRecorder.isTypeSupported?.('audio/webm')||MediaRecorder.isTypeSupported?.('audio/mp4')))
+  add('רק את הקול (שמע)','מוציא את הסאונד מהסרטון – מתנגן פעם אחת מהתחלה עד הסוף',async()=>extractAudio(f,n));
+ // the older single-purpose conversions the viewer offered (e.g. video frame, sticker as PNG) – kept if not already covered
+ const seen=new Set(T.map(t=>t.label));state.conv.forEach(c=>{if(!T.length||!/^(שמור כ-JPG|שמור כ-PNG|חלץ את הטקסט|שמור כטקסט|המר ל-Excel)/.test(c.l)){if(!seen.has(c.l))T.push({label:c.l,hint:'',fn:c.f})}});
+ return T}
+function rowsTable(rows){const t=document.createElement('table');rows.forEach((r,i)=>{const tr=t.insertRow();r.forEach(v=>{const c=document.createElement(i?'td':'th');c.dir='auto';c.textContent=v;tr.append(c)})});return t}
+function htmlBlocks(root){const bl=[];const walk=el=>{for(const c of el.children){const tg=c.tagName;
+  if(/^H[1-6]$/.test(tg))bl.push({t:c.textContent.trim(),h:Math.min(3,+tg[1]||1)});
+  else if(tg==='TABLE')bl.push({table:[...c.rows].map(r=>[...r.cells].map(x=>x.textContent.trim()))});
+  else if(tg==='P'||tg==='LI'||tg==='PRE'){const s=c.textContent.trim();if(s)bl.push({t:(tg==='LI'?'• ':'')+s})}
+  else if(c.children.length)walk(c);else{const s=c.textContent.trim();if(s)bl.push({t:s})}}};walk(root);return bl}
+async function pdfCanvases(scale){
+ if(!scale&&state.pdfAll&&state.pdfBox?.isConnected){await state.pdfAll();const cs=[...state.pdfBox.querySelectorAll('canvas')];if(cs.length===state.pdfDoc.numPages)return cs}
+ const out=[];for(let i=1;i<=state.pdfDoc.numPages;i++){const p=await state.pdfDoc.getPage(i),v0=p.getViewport({scale:1}),vp=p.getViewport({scale:(scale||2.2)*Math.min(1,900/v0.width)*1.4});const c=document.createElement('canvas');c.dir='ltr';c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.direction='ltr';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await p.render({canvasContext:x,viewport:vp}).promise;out.push(c)}return out}
+/* phone photo of a page → clean scanned look: even out shadows, white paper, dark ink */
+function scanLook(c){const x=c.getContext('2d'),W=c.width,H=c.height,im=x.getImageData(0,0,W,H),d=im.data,g=new Float32Array(W*H);
+ for(let i=0,j=0;i<d.length;i+=4,j++)g[j]=.299*d[i]+.587*d[i+1]+.114*d[i+2];
+ // background estimate: brightest value in coarse blocks, then smooth – divides out uneven lighting
+ const B=Math.max(16,Math.round(Math.max(W,H)/40)),bw=Math.ceil(W/B),bh=Math.ceil(H/B),bg=new Float32Array(bw*bh);
+ for(let by=0;by<bh;by++)for(let bx=0;bx<bw;bx++){const v=[];for(let y=by*B;y<Math.min(H,by*B+B);y+=2)for(let xx=bx*B;xx<Math.min(W,bx*B+B);xx+=2)v.push(g[y*W+xx]);v.sort((a,b)=>a-b);bg[by*bw+bx]=v[Math.floor(v.length*.9)]||255}
+ for(let y=0,j=0;y<H;y++)for(let xx=0;xx<W;xx++,j++){const fx=Math.min(bw-1.001,Math.max(0,xx/B-.5)),fy=Math.min(bh-1.001,Math.max(0,y/B-.5)),x0=fx|0,y0=fy|0,ax=fx-x0,ay=fy-y0,x1=Math.min(bw-1,x0+1),y1=Math.min(bh-1,y0+1);
+  const b=(bg[y0*bw+x0]*(1-ax)+bg[y0*bw+x1]*ax)*(1-ay)+(bg[y1*bw+x0]*(1-ax)+bg[y1*bw+x1]*ax)*ay;let v=g[j]/Math.max(40,b)*255;v=v>215?255:v<90?v*.6:(v-90)/(215-90)*255*.95;const i=j*4;d[i]=d[i+1]=d[i+2]=Math.max(0,Math.min(255,v))}
+ x.putImageData(im,0,0);return c}
+async function extractAudio(f,n){
+ const v=document.createElement('video');v.src=URL.createObjectURL(f);v.playsInline=true;v.muted=false;await new Promise((ok,no)=>{v.onloadedmetadata=ok;v.onerror=()=>no(new Error('הדפדפן לא מצליח לנגן את הסרטון הזה'))});
+ const ctx=new (window.AudioContext||window.webkitAudioContext)(),src=ctx.createMediaElementSource(v),dst=ctx.createMediaStreamDestination();src.connect(dst);
+ const mt=MediaRecorder.isTypeSupported('audio/mp4')?'audio/mp4':'audio/webm',rec=new MediaRecorder(dst.stream,{mimeType:mt}),parts=[];rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
+ const done=new Promise(r=>rec.onstop=r);rec.start(1000);await v.play();toast(`מקליט את הקול… (${dur(v.duration)})`);await new Promise(r=>v.onended=r);rec.stop();await done;ctx.close();
+ return[n+(mt==='audio/mp4'?'.m4a':'.webm'),new Blob(parts,{type:mt})]}
+async function runConv(t){
+ const w=document.createElement('div');w.className='svbg';w.innerHTML='<div class="sv" role="status" style="text-align:center"><h3 style="margin:0">ממיר ל-'+esc(t.label.split(' – ')[0])+'…</h3><p class="note" style="margin:0">הכל קורה כאן במכשיר – הקובץ לא נשלח לשום מקום.</p></div>';document.body.append(w);
+ try{const[nm,data]=await t.fn();w.remove();await saveFile(nm,data)}catch(err){w.remove();toast(err?.message&&/[֐-׿]/.test(err.message)?err.message:'ההמרה לא הצליחה'+(err?.message?' – '+err.message:''))}}
+function convMenu(){const T=convTargets();if(!T.length){toast('אין המרות לסוג הקובץ הזה');return}
+ choiceDlg('🔄 המר לפורמט אחר','בחר לאיזה פורמט להמיר את "'+state.file.name+'". אחרי ההמרה תוכל לתת שם, לנעול ולשמור.',T.map((t,i)=>({label:t.label,hint:t.hint,main:i===0,fn:()=>runConv(t)})))}
+/* make one PDF from many pictures and PDFs (home screen, sorter selection, scanner) */
+async function mergeToPdf(files,title){
+ const list=files.filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|heic|heif|bmp|pdf)$/i.test(f.name));
+ if(!list.length){toast('בחר תמונות או קובצי PDF');return}
+ const w=document.createElement('div');w.className='svbg';w.innerHTML='<div class="sv" role="status" style="text-align:center"><h3 style="margin:0">יוצר PDF אחד…</h3><p class="note" id="mgP" style="margin:0"></p></div>';document.body.append(w);
+ try{const pdf=await newPdf();let i=0;for(const f of list){i++;const p=w.querySelector('#mgP');if(p)p.textContent=`${i} מתוך ${list.length}: ${f.name}`;
+   const h=new Uint8Array(await f.slice(0,5).arrayBuffer());
+   if(h[0]===0x25&&h[1]===0x50&&h[2]===0x44&&h[3]===0x46){try{const src=await PDFLib.PDFDocument.load(await ab(f),{ignoreEncryption:true});(await pdf.copyPages(src,src.getPageIndices())).forEach(pg=>pdf.addPage(pg))}catch(e){toast('דילגתי על '+f.name+' (PDF נעול או פגום)')}}
+   else{try{const c=f._scan||imgCanvas(await fileImg(f),2400);await addCanvasPage(pdf,c)}catch(e){toast('דילגתי על '+f.name)}}}
+  const out=await pdf.save();w.remove();if(!pdf.getPageCount()){toast('לא נוצרו עמודים');return}
+  await saveFile((title||'מסמך מאוחד')+'.pdf',out)}catch(e){w.remove();toast('יצירת ה-PDF לא הצליחה')}}
+function mergeDlg(fs){const files=[...fs];if(files.length<1)return;
+ const byName=files.slice().sort((a,b)=>a.name.localeCompare(b.name,'he',{numeric:true}));
+ choiceDlg(`צור PDF אחד מ-${files.length} קבצים`,'באיזה סדר לסדר את העמודים?',[{label:'לפי הסדר שבחרתי',main:true,fn:()=>mergeToPdf(files)},{label:'לפי שם הקובץ (1, 2, 3…)',fn:()=>mergeToPdf(byName)},{label:'לפי תאריך – הישן ראשון',fn:()=>mergeToPdf(files.slice().sort((a,b)=>a.lastModified-b.lastModified))}])}
+/* document scanner: photograph pages one after another → one clean PDF */
+const scanPages=[];
+async function scanAdd(f){try{toast('מעבד את הצילום…');const c=scanLook(imgCanvas(await fileImg(f),2200));scanPages.push(c);scanDlg()}catch(e){toast('לא הצלחתי לקרוא את הצילום')}}
+function scanDlg(){
+ const bg=document.createElement('div');bg.className='svbg';const d=document.createElement('div');d.className='sv';d.id='scanDlg';d.setAttribute('role','dialog');
+ const h=document.createElement('h3');h.style.margin='0';h.textContent=`סורק מסמכים – ${scanPages.length} עמודים`;
+ const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;overflow-x:auto;padding-bottom:4px';
+ scanPages.forEach((c,i)=>{const im=new Image();im.src=c.toDataURL('image/jpeg',.5);im.style.cssText='height:120px;border:1px solid var(--line);border-radius:8px;background:#fff';im.alt='עמוד '+(i+1);const fig=document.createElement('figure');fig.style.cssText='margin:0;display:grid;gap:4px;justify-items:center';const x=mkBtn('הסר',()=>{scanPages.splice(i,1);bg.remove();scanPages.length?scanDlg():0});x.style.minHeight='32px';fig.append(im,x);row.append(fig)});
+ const lab=document.createElement('label');lab.className='btn';lab.style.position='relative';lab.textContent='📷 צלם עמוד נוסף';const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.setAttribute('capture','environment');inp.className='vh';inp.onchange=()=>{if(inp.files[0]){bg.remove();scanAdd(inp.files[0])}};lab.append(inp);
+ const fin=mkBtn(`✓ סיים – צור PDF (${scanPages.length} עמודים)`,async()=>{bg.remove();const fs=scanPages.map((c,i)=>{const f=new File([new Blob()],`עמוד-${i+1}.jpg`,{type:'image/jpeg'});f._scan=c;return f});scanPages.length=0;await mergeToPdf(fs,'סריקה '+new Date().toLocaleDateString('he-IL').replace(/\./g,'-'))},true);
+ const p=document.createElement('p');p.className='note';p.style.margin='0';p.textContent='כל צילום מנוקה אוטומטית: צללים נעלמים, הדף לבן והכתב כהה – כמו סורק.';
+ d.append(h,p,row,lab,fin,mkBtn('ביטול',()=>{scanPages.length=0;bg.remove()}));bg.append(d);document.body.append(bg)}
+
 function actions(){
  const a=$('#acts');a.innerHTML='';const f=state.file,e=extOf(f.name);
  if(!['video','audio','bin','gzip','mft'].includes(state.d?.kind)&&!(state.d?.kind==='zip'&&state.d?.locked)){const p=document.createElement('button');p.className='btn pri';p.textContent='הדפס';p.onclick=()=>printNow(p);a.append(p)}
  {const s=document.createElement('button');s.className='btn pri';s.textContent='שתף';s.onclick=()=>shareNow();a.append(s)}
- state.conv.forEach(c=>{const b=document.createElement('button');b.className='btn';b.textContent=c.l;b.onclick=async()=>{b.disabled=true;try{const[n,data]=await c.f();await saveFile(n,data)}catch(err){toast('ההמרה לא הצליחה')}b.disabled=false};a.append(b)});
+ if(!(state.d?.kind==='zip'&&state.d?.locked)&&state.d?.kind!=='mft'&&convTargets().length){const b=document.createElement('button');b.className='btn pri conv';b.textContent='🔄 המר לפורמט אחר';b.onclick=()=>convMenu();a.append(b)}
  if(!DL||OKEXT.includes(e)){const b=document.createElement('button');b.className='btn';b.textContent=state.stack.length>1?'שמור את הקובץ הזה':'שמור עותק בשם אחר';b.onclick=()=>saveFile(f.name,f);a.append(b)}
  const o=document.createElement('button');o.className='btn pri';o.textContent='פתח קובץ אחר';o.onclick=()=>$('#pick').click();a.append(o);
 }
@@ -1323,6 +1491,7 @@ function syncSel(){
  if(sortItems.some(x=>x.sg!=null&&!x.sk))r.append(mkBtn('סמן תמונות דומות (משאיר את האיכותית)',()=>{sortItems.forEach(x=>{if(x.sg!=null&&!x.sk)sortSel.add(x)});syncSel()}));
  if(n){r.append(mkBtn('נקה סימון',()=>{sortSel.clear();syncSel()}));
   if(sortCanDelete){r.append(mkBtn('העבר לתיקיית "_למחיקה"',()=>delSelected(false),true),mkBtn('מחק לצמיתות',()=>delSelected(true)))}
+  {const mm=[...sortSel].filter(x=>/^(image|pdf)$/.test(x.d.kind));if(mm.length)r.append(mkBtn(`📎 צור PDF אחד מ-${mm.length} המסומנים`,()=>mergeDlg(mm.map(x=>x.f))))}
   r.append(mkBtn('הורד ZIP בלי המסומנים',()=>makeZip(null,true)),mkBtn('איך מוחקים אותם',()=>deleteHelp()),mkBtn('הסר מהרשימה',()=>{sortItems=sortItems.filter(x=>!sortSel.has(x));sortSel.clear();renderSort()}))}
  S.append(r);
  if(n&&!sortCanDelete){const p=document.createElement('p');p.className='note';p.style.margin='0';p.textContent=canPickDir()?'כדי למחוק באמת מהמחשב: פתח את התיקייה דרך הכפתור "מיין ונקה תיקייה במחשב" למעלה – שם יש מחיקה.':'לחץ "איך מוחקים אותם" – יופיע חלון עם הצעדים ורשימת הקבצים.';S.append(p)}
@@ -1367,6 +1536,8 @@ async function pickDirForClean(){
 /* ---------- input: pick, drop, paste ---------- */
 const many=fs=>{fs=[...fs].filter(Boolean);if(!fs.length)return;SB=null;if(fs.length===1){$('#sorter').classList.add('hide');return open(fs[0])}sorter(fs.map(f=>({f,path:f.webkitRelativePath||f.name})),fs[0].webkitRelativePath?fs[0].webkitRelativePath.split('/')[0]:'')};
 $('#pick').onchange=e=>{many(e.target.files);e.target.value=''};
+$('#scanIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)scanAdd(f)};
+$('#mergeIn').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)mergeDlg(fs)};
 $('#pickMany').onchange=$('#pickMany2').onchange=e=>{const fs=[...e.target.files],isDir=e.target.id==='pickMany';e.target.value='';pickedForSort(fs,isDir)};
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 function choiceDlg(title,intro,choices){
@@ -1433,7 +1604,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-09.4';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-09.5';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='android';
