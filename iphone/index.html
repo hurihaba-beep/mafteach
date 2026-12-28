@@ -121,6 +121,8 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
   <label class="btn sortbtn"><input type="file" id="pickMany" multiple webkitdirectory class="vh">מיין תיקייה שלמה לפי סוגים</label>
   <label class="btn sortbtn"><input type="file" id="pickMany2" multiple class="vh">מיין הרבה קבצים</label>
   <button type="button" class="btn sortbtn hide" id="cleanDir">מיין ונקה תיקייה במחשב (כולל מחיקה)</button>
+  <form class="hfind" id="hFind" role="search"><input id="hFindQ" type="search" placeholder="🔎 חפש קובץ (למשל: לוגו, חשבונית, pdf)" aria-label="חפש קובץ בתיקייה" autocomplete="off" enterkeyhint="search"><button class="btn pri" id="hFindGo">בחר איפה לחפש</button></form>
+  <p class="tip hfindtip">כותבים מה מחפשים ובוחרים תיקייה (למשל "תמונות" או "הורדות"), ומפתח מראה רק את הקבצים שמתאימים, לפי השם והסוג.</p>
   <p class="tip hide" id="iosTip"></p>
   <div class="hint"><i>PDF</i><i>Word</i><i>Excel</i><i>PowerPoint</i><i>HEIC</i><i>ZIP</i><i>וידאו ושמע</i><i>מיילים .eml</i><i>אנשי קשר</i><i>יומן</i><i>גופנים</i><i>Pages / Numbers / Keynote</i><i>ועוד הרבה</i><i>ממיר בין PDF · Word · Excel · JPG</i></div>
  </div>
@@ -216,6 +218,8 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 .dupb{display:inline-block;color:#fff;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:99px;margin-inline-start:8px;vertical-align:1px;white-space:nowrap}
 .when{display:block;color:var(--mut);font-size:12.5px;direction:rtl;margin-top:1px}
 .vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}
+.hfind{display:flex;gap:8px;margin:10px 0 2px}.hfind input{flex:1;min-width:0;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font-size:16px}.hfind .btn{white-space:nowrap}.hfindtip{margin:4px 0 8px}
+.sfind{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;background:var(--bg);padding:8px 0;margin:6px 0}.sfind input{flex:1;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font-size:16px}#sFindN{color:var(--mut);font-size:14px;white-space:nowrap}
 .vbar label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut)}
 .vbar select{min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px;font-size:15px}
 .vgrid{min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);padding:0 12px;cursor:pointer;font-size:14px}
@@ -251,6 +255,7 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
 </style>
 <section class="wrap hide" id="sorter">
  <h2 id="sTitle">ממיין…</h2><p class="note" id="sSub"></p>
+ <div class="sfind" role="search"><input id="sFindQ" type="search" placeholder="🔎 חפש קובץ ברשימה: שם או סוג (למשל: לוגו, תמונות, pdf)" aria-label="חיפוש קובץ ברשימה" autocomplete="off" enterkeyhint="search"><span id="sFindN" aria-live="polite"></span></div>
  <div id="sWarn"></div>
  <div class="bars" id="bars"></div>
  <div class="acts" id="sActs"></div>
@@ -1379,7 +1384,7 @@ async function sorter(items,title,canDelete){
  const imgs=items.filter(it=>it.d.kind==='image'&&/JPEG|PNG|WebP|GIF|BMP|HEIC|AVIF|TIFF/.test(it.d.label)&&it.f.size<60e6);
  for(let i=0;i<imgs.length;i++){imgs[i].ph=await phash(imgs[i].f);if(i%10===0)$('#sSub').textContent=`משווה תמונות ${i+1} מתוך ${imgs.length}…`}
  await fileDates(items,!!canDelete);
- sortItems=items;sortTitle=title||'';sortSel=new Set();sortCanDelete=!!canDelete;renderSort();
+ SQ=PENDQ||"";PENDQ="";{const q=$("#sFindQ");if(q)q.value=SQ;}sortItems=items;sortTitle=title||'';sortSel=new Set();sortCanDelete=!!canDelete;renderSort();
 }
 async function phash(f){
  try{let bmp;try{bmp=await createImageBitmap(f,{resizeWidth:64,resizeHeight:64,resizeQuality:'medium'})}catch(e){bmp=await createImageBitmap(f)}
@@ -1434,6 +1439,12 @@ function dupGroups(){
  gs.forEach((g,i)=>{g.sort((a,b)=>(a.f.lastModified||0)-(b.f.lastModified||0)||a.path.length-b.path.length);g.forEach((it,j)=>{it.dg=i;if(j)it.dup=g[0]})});
  return gs;
 }
+let SQ='',PENDQ='';
+const SF_SYN={'לוגו':['logo','לוגו'],'logo':['logo','לוגו'],'תמונה':['@image'],'תמונות':['@image'],'צילום':['@image','img_','photo'],'צילומים':['@image','img_','photo'],'סרטון':['@video'],'סרטונים':['@video'],'וידאו':['@video'],'שמע':['@audio'],'הקלטה':['@audio','record'],'מסמך':['@pdf','@docx'],'מסמכים':['@pdf','@docx'],'וורד':['@docx'],'word':['@docx'],'אקסל':['@xlsx'],'excel':['@xlsx'],'מצגת':['@pptx'],'pdf':['@pdf'],'חשבונית':['invoice','חשבונית'],'קבלה':['receipt','קבלה'],'צילום מסך':['screenshot','צילום מסך'],'מסך':['screenshot','מסך']};
+const sfNorm=s=>String(s||'').toLowerCase().replace(/[\u0591-\u05C7]/g,'');
+function sfWord(it,w){const hay=sfNorm(it.path+' '+it.f.name),kind=it.d&&it.d.kind,lab=sfNorm(it.d&&it.d.label);
+ const alts=SF_SYN[w]||[w];return alts.some(a=>a[0]==='@'?(kind===a.slice(1)||(a==='@image'&&kind==='image')):hay.includes(a))||hay.includes(w)||lab===w||sfNorm(it.cat)===w}
+function sfMatch(it,q){const nq=sfNorm(q).trim();if(SF_SYN[nq])return sfWord(it,nq);return nq.split(/\s+/).filter(Boolean).every(w=>sfWord(it,w))}
 function renderSort(){
  const items=sortItems,title=sortTitle,gs=dupGroups(),ss=simGroups(),simX=items.filter(x=>x.sg!=null&&!x.sk);
  const groups={};items.forEach(it=>(groups[it.cat]=groups[it.cat]||[]).push(it));
@@ -1472,6 +1483,11 @@ function renderSort(){
   det.innerHTML=`<summary><span class="bd" style="--c:#e11d48">${gs.length}</span><span>קבצים זהים – ${gs.length} קבוצות, ${dups.length} עותקים מיותרים</span></summary><p class="note" style="margin:4px 0 8px">כל צבע ומספר = קבוצה של קבצים זהים לגמרי (אותו תוכן בדיוק, גם אם השם שונה). "מקור" הוא הישן מביניהם, "כפילות" – העותקים.</p>`;
   gs.forEach((g,i)=>{const box=document.createElement('div');box.className='dupg';box.style.borderColor=DUPC[i%DUPC.length];const h=document.createElement('b');h.textContent=`זהה #${i+1} · ${g.length} עותקים · ${size(g[0].f.size)} כל אחד`;h.style.color=DUPC[i%DUPC.length];box.append(h,listFor(g,true));det.append(box)});G.append(det)}
  G.append(viewBar());
+ // search in the list: every word must fit the name, the folder, or the kind of file (Hebrew and English words both work)
+ {const n=$('#sFindN'),hits=SQ?sortItems.filter(it=>sfMatch(it,SQ)):null;n.textContent=SQ?(hits.length?`נמצאו ${hits.length}`:'לא נמצא'):'';
+  if(SQ){G.replaceChildren(G.lastChild);/* only the view bar and the results */const det=document.createElement('details');det.className='grp';det.open=true;const sm=document.createElement('summary');const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c','#1f4fff');bd.textContent=hits.length;const t=document.createElement('span');t.textContent=`תוצאות החיפוש "${SQ}"`;sm.append(bd,t);det.append(sm);
+   if(hits.length)det.append(listFor(hits));else{const p=document.createElement('p');p.className='note';p.textContent='אין קובץ שהשם או הסוג שלו מתאימים. מפתח מחפש לפי שם הקובץ, התיקייה והסוג, לא לפי מה שרואים בתוך תמונה.';det.append(p)}
+   G.append(det);$('#sActs').replaceChildren(mkBtn('מיין משהו אחר',()=>$('#pickMany2').click()));syncSel();return}}
  if(VIEW.group!=='type'){const bk={};items.forEach(it=>{const b=timeBucket(it,VIEW.group);(bk[b.k]=bk[b.k]||{b,a:[]}).a.push(it)});
   const ks=Object.values(bk).sort((x,y)=>VIEW.sort==='old'?x.b.o-y.b.o:y.b.o-x.b.o);
   ks.forEach((g,i)=>{const det=document.createElement('details');det.className='grp';det.open=i<2;const sm=document.createElement('summary');const bd=document.createElement('span');bd.className='bd';bd.style.setProperty('--c',i===0?'#1f4fff':'#555');bd.textContent=g.a.length;const t=document.createElement('span');t.textContent=g.b.l;const sz=document.createElement('small');sz.style.cssText='color:var(--mut);margin-inline-start:auto';sz.textContent=size(g.a.reduce((s,x)=>s+x.f.size,0));sm.append(bd,t,sz);det.append(sm,listFor(g.a));G.append(det)});
@@ -1488,6 +1504,10 @@ function goBackToSort(fromPop){
  $('#out').classList.add('hide');$('#techSec').classList.add('hide');$('#aiSec').classList.add('hide');$('#sorter').classList.remove('hide');
  const li=SB.li;if(li&&li.isConnected){const d=li.closest('details');if(d)d.open=true;li.scrollIntoView({block:'center'});li.classList.remove('flash');void li.offsetWidth;li.classList.add('flash')}else $('#sorter').scrollIntoView();
 }
+{const f=document.getElementById('hFind');if(f)f.addEventListener('submit',e=>{e.preventDefault();PENDQ=document.getElementById('hFindQ').value.trim();
+  const dirOK=!IOS&&!/Android/i.test(navigator.userAgent)&&('webkitdirectory' in document.createElement('input'));
+  document.getElementById(dirOK?'pickMany':'pickMany2').click()})}
+{let tm=0;const q=document.getElementById('sFindQ');if(q){q.addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{SQ=q.value.trim();if(sortItems&&sortItems.length)renderSort()},200)});q.addEventListener('keydown',e=>{if(e.key==='Escape'){q.value='';SQ='';renderSort()}})}}
 addEventListener('popstate',()=>{if(SB&&!$('#out').classList.contains('hide'))goBackToSort(true);else if(!SB&&!$('#out').classList.contains('hide'))backToRecent()});
 function viewBar(){
  const bar=document.createElement('div');bar.className='vbar';
@@ -1681,7 +1701,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-28.1';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-28.3';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='iphone';
