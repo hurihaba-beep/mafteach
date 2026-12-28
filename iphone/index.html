@@ -265,10 +265,19 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800;text
  <div id="warns"></div>
  <div class="acts" id="acts"></div>
  <p id="ptitle"></p>
+ <div id="fbar" class="fbar hide" role="search"><input id="fq" type="search" placeholder="חפש בקובץ…" autocomplete="off" enterkeyhint="search" aria-label="חיפוש בתוך הקובץ"><span id="fcount" aria-live="polite"></span><button type="button" class="fnav" id="fprev" aria-label="התוצאה הקודמת">▲</button><button type="button" class="fnav" id="fnext" aria-label="התוצאה הבאה">▼</button><button type="button" class="fnav" id="fclose" aria-label="סגור חיפוש">✕</button><p id="fsnip" class="fsnip"></p></div>
  <div id="view"></div>
 </main>
 
 <style>
+.fbar{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:8px;margin:0 0 12px;box-shadow:0 4px 14px #0001}
+.fbar.hide{display:none}
+.fbar input{flex:1;min-width:140px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
+#fcount{color:var(--mut);font-size:14px;min-width:70px;text-align:center}
+.fnav{min-width:44px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:none;color:var(--ink);font-size:16px;cursor:pointer}
+.fsnip{flex-basis:100%;margin:2px 4px 0;font-size:14px;color:var(--mut)}.fsnip:empty{display:none}.fsnip mark{background:#ffd54a;color:#111;border-radius:3px}
+mark.fm{background:#ffe58a;color:#111;border-radius:3px;padding:0 1px}mark.fm.on{background:#ff9d2e;outline:2px solid #ff9d2e}
+.fhl{position:absolute;background:#ffd54a66;outline:2px solid #ff9d2e;border-radius:3px;pointer-events:none}
 .sec{padding:22px 0 0}
 .panel{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:14px}
 .ask{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
@@ -520,7 +529,7 @@ const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(
 const state={pw:null,file:null,d:null,text:'',img:null,conv:[],stack:[]};
 async function open(file,parentStack=[]){
  {const par=parentStack[parentStack.length-1];const s=SECRET.get(file)??(par?SECRET.get(par):undefined);if(s)SECRET.set(file,s);state.pw=s||null}
- state.pdfAll=null;state.pdfDoc=null;state.pdfBox=null;state.wb=null;state.file=file;state.text='';state.img=null;state.conv=[];state.zip=null;state.enc='';state.stack=[...parentStack,file];
+ state.pdfAll=null;state.pdfDoc=null;state.pdfBox=null;state.pdfUpTo=null;state.wb=null;state.file=file;state.text='';state.img=null;state.conv=[];state.zip=null;state.enc='';state.stack=[...parentStack,file];
  const slot=$('#slot');setLock('');slot.classList.remove('turn');void slot.offsetWidth;slot.classList.add('turn');
  $('#out').classList.remove('hide');$('#techSec').classList.remove('hide');if(AI)$('#aiSec').classList.remove('hide');
  $('#ans').textContent='';view.innerHTML='<div class="loading">מזהה את הקובץ…</div>';$('#warns').innerHTML='';$('#acts').innerHTML='';
@@ -671,7 +680,7 @@ V.pdf=async f=>{
    try{await p.render({canvasContext:cx,viewport:vp}).promise}finally{delete cx.fillText;delete cx.strokeText}
    if(FIX)try{await fixText(p,c,vp,info.tc)}catch(e){}}
   more.textContent=`עוד עמודים (${doc.numPages-next+1} נותרו)`;if(next<=doc.numPages)view.append(more);else more.remove()};
- more.onclick=()=>draw(6);state.pdfAll=async()=>{while(next<=doc.numPages)await draw(8)};await draw(4);
+ more.onclick=()=>draw(6);state.pdfUpTo=async n=>{while(next<=n&&next<=doc.numPages)await draw(Math.min(8,n-next+1))};state.pdfAll=async()=>{while(next<=doc.numPages)await draw(8)};await draw(4);
  let t='';for(let i=1;i<=Math.min(doc.numPages,25)&&t.length<30000;i++){const c=await (await doc.getPage(i)).getTextContent();t+=c.items.map(x=>fixStr(x).s).join(' ')+'\n\n'}
  state.text=t;if(t.trim())conv('חלץ את הטקסט (TXT)',async()=>[base(f.name)+'.txt',t]);else addTech([['טקסט','PDF סרוק – אין שכבת טקסט']]);
 };
@@ -1096,7 +1105,59 @@ function actions(){
  if(!(state.d?.kind==='zip'&&state.d?.locked)&&state.d?.kind!=='mft'&&convTargets().length){const b=document.createElement('button');b.className='btn pri conv';b.textContent='🔄 המר לפורמט אחר';b.onclick=()=>convMenu();a.append(b)}
  if(!DL||OKEXT.includes(e)){const b=document.createElement('button');b.className='btn';b.textContent=state.stack.length>1?'שמור את הקובץ הזה':'שמור עותק בשם אחר';b.onclick=()=>saveFile(f.name,f);a.append(b)}
  const o=document.createElement('button');o.className='btn pri';o.textContent='פתח קובץ אחר';o.onclick=()=>$('#pick').click();a.append(o);
+ findReset();if(findable()){const b=document.createElement('button');b.className='btn';b.textContent='🔎 חיפוש בקובץ';b.onclick=()=>findOpen();a.insertBefore(b,a.firstChild)}
 }
+/* ---------- search inside the opened file ---------- */
+// Text that is on screen (text, code, Word, Excel, mail, ZIP lists…) is marked in place; a PDF is searched page by page
+// in its text layer, the page is drawn if needed, scrolled to, and the line is marked on it.
+const F={q:'',hits:[],i:-1,t:0};
+const fnorm=s=>String(s||'').toLowerCase().replace(/[\u0591-\u05C7]/g,'');
+function findable(){const k=state.d?.kind;if(['video','audio','mft','font'].includes(k)||(k==='zip'&&state.d?.locked))return false;
+ if(k==='pdf')return !!state.pdfDoc;return (view.textContent||'').trim().length>20}
+function findReset(){F.q='';F.hits=[];F.i=-1;$('#fbar').classList.add('hide');$('#fq').value='';$('#fcount').textContent='';$('#fsnip').textContent='';findClear()}
+function findClear(){view.querySelectorAll('mark.fm').forEach(m=>{const p=m.parentNode;p.replaceChild(document.createTextNode(m.textContent),m);p.normalize()});view.querySelectorAll('.fhl').forEach(x=>x.remove())}
+function findOpen(){const b=$('#fbar');b.classList.remove('hide');const q=$('#fq');q.focus();q.select();b.scrollIntoView({block:'nearest'})}
+async function findRun(){const q=$('#fq').value.trim();F.q=q;F.hits=[];F.i=-1;findClear();$('#fsnip').textContent='';
+ if(q.length<1){$('#fcount').textContent='';return}
+ const nq=fnorm(q);
+ if(state.d?.kind==='pdf'&&state.pdfDoc){const doc=state.pdfDoc,fx=state.pdfFix||(x=>({s:x.str}));$('#fcount').textContent='מחפש…';const my=++F.t;
+  for(let p=1;p<=doc.numPages;p++){let tc;try{tc=await (await doc.getPage(p)).getTextContent()}catch(e){continue}if(my!==F.t)return;
+   const items=tc.items.map(it=>({it,s:fx(it).s||''}));let any=false;
+   for(const x of items)if(fnorm(x.s).includes(nq)){F.hits.push({page:p,it:x.it,s:x.s});any=true}
+   if(!any){const all=items.map(x=>x.s).join(' ');if(fnorm(all).includes(nq))F.hits.push({page:p,it:null,s:all})}
+   if(F.hits.length>=2000)break}
+  if(!F.hits.length&&!(state.text||'').trim()){$('#fcount').textContent='';$('#fsnip').textContent='זה PDF סרוק (תמונה): אין בו טקסט שאפשר לחפש.';return}
+ }else{const w=document.createTreeWalker(view,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentNode.closest('script,style,svg,.fbar')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const nodes=[];while(w.nextNode())nodes.push(w.currentNode);
+  for(const n of nodes){const t=n.data;let lt=fnorm(t),qq=nq;
+   // text with niqqud: search it as it is (so the marks fall on the right letters)
+   if(lt.length!==t.length){lt=t.toLowerCase();qq=q.toLowerCase()}
+   if(!qq||!lt.includes(qq))continue;
+   let k=0,parts=[],last=0;while((k=lt.indexOf(qq,k))>-1){parts.push([k,k+qq.length]);k+=qq.length}
+   const frag=document.createDocumentFragment();for(const [a,b] of parts){frag.append(t.slice(last,a));const m=document.createElement('mark');m.className='fm';m.textContent=t.slice(a,b);frag.append(m);F.hits.push(m);last=b}
+   frag.append(t.slice(last));n.parentNode.replaceChild(frag,n);if(F.hits.length>=2000)break}}
+ if(!F.hits.length){$('#fcount').textContent='לא נמצא';return}
+ findGo(0)}
+async function findGo(i){const n=F.hits.length;if(!n)return;F.i=((i%n)+n)%n;const h=F.hits[F.i];
+ $('#fcount').textContent=`${F.i+1} מתוך ${n}${n>=2000?'+':''}`;
+ if(h instanceof Element){view.querySelectorAll('mark.fm.on').forEach(m=>m.classList.remove('on'));h.classList.add('on');
+  {const det=h.closest('details');if(det&&!det.open)det.open=true}
+  h.scrollIntoView({block:'center',behavior:'smooth'});return}
+ // PDF
+ const box=state.pdfBox;if(!box)return;if(state.pdfUpTo)await state.pdfUpTo(h.page);
+ const c=box.querySelectorAll('canvas')[h.page-1];view.querySelectorAll('.fhl').forEach(x=>x.remove());
+ const sn=$('#fsnip');{const s=h.s,k=fnorm(s).indexOf(fnorm(F.q)),a=Math.max(0,k-40);sn.innerHTML=`עמוד ${h.page}: <bdi>${a?'…':''}${esc(s.slice(a,k))}<mark>${esc(s.slice(k,k+F.q.length))}</mark>${esc(s.slice(k+F.q.length,k+F.q.length+60))}…</bdi>`}
+ if(!c)return;
+ if(h.it){try{const pg=await state.pdfDoc.getPage(h.page),vp=pg.getViewport({scale:1}),t=pdfjsLib.Util.transform(vp.transform,h.it.transform),fh=Math.hypot(t[2],t[3]);
+   const k=c.clientWidth/vp.width,hl=document.createElement('div');hl.className='fhl';
+   if(getComputedStyle(box).position==='static')box.style.position='relative';
+   hl.style.left=(c.offsetLeft+t[4]*k-2)+'px';hl.style.top=(c.offsetTop+(t[5]-fh)*k-2)+'px';hl.style.width=(Math.max(8,h.it.width)*k+4)+'px';hl.style.height=(fh*1.25*k+4)+'px';
+   box.append(hl);hl.scrollIntoView({block:'center',behavior:'smooth'});return}catch(e){}}
+ c.scrollIntoView({block:'start',behavior:'smooth'})}
+{let tm=0;$('#fq').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(findRun,250)});
+ $('#fq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(F.q!==$('#fq').value.trim())findRun();else findGo(F.i+(e.shiftKey?-1:1))}else if(e.key==='Escape'){findReset()}});
+ $('#fnext').onclick=()=>findGo(F.i+1);$('#fprev').onclick=()=>findGo(F.i-1);$('#fclose').onclick=()=>findReset();
+ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='f'&&!$('#out').classList.contains('hide')&&findable()){e.preventDefault();findOpen()}})}
 
 /* ---------- technical details ---------- */
 let techRows=[];
@@ -1620,7 +1681,7 @@ addEventListener('drop',async e=>{e.preventDefault();slot.classList.remove('over
  for(const en of ens)await walk(en,'');sorter(out,ens.length===1?ens[0].name:'')});
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length)many(fs);else{const t=e.clipboardData?.getData('text');if(t&&!e.target.closest('input'))open(new File([t],'הדבקה.txt',{type:'text/plain'}))}});
 
-const APPV='2026-12-09.7';$('#ghv').textContent='גרסה '+APPV;
+const APPV='2026-12-28.1';$('#ghv').textContent='גרסה '+APPV;
 if(/github\.io$/.test(location.hostname))fetch('version.json'.replace(/^/,'../'),{cache:'no-store'}).then(r=>r.json()).then(j=>{let k='mft.rl.'+j.v;if(j.v&&j.v!==APPV){try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(()=>{});
 if(location.protocol==='file:')fetch('https://hurihaba-beep.github.io/mafteach/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.v&&j.v!==APPV){const d=document.createElement('div');d.className='upd';d.innerHTML='יש גרסה חדשה של מפתח – <a href="https://hurihaba-beep.github.io/mafteach/">לחץ כאן לפתוח אותה</a>';document.body.prepend(d)}}).catch(()=>{});
 const DEVICE='iphone';
